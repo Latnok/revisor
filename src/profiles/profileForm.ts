@@ -1,0 +1,77 @@
+import { z } from 'zod';
+import type { ProfileConfig } from '../preflight/types.js';
+
+const optionalNumber = z.preprocess(
+  (value) => (value === '' || value === undefined || value === null ? undefined : value),
+  z.coerce.number().optional()
+);
+
+const optionalInt = z.preprocess(
+  (value) => (value === '' || value === undefined || value === null ? undefined : value),
+  z.coerce.number().int().optional()
+);
+
+const optionalText = z.preprocess(
+  (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+  z.string().optional()
+);
+
+const formSchema = z.object({
+  name: z.string().min(2),
+  description: optionalText,
+  bleedMm: optionalNumber.pipe(z.number().min(0).optional()),
+  forbidRgb: z.union([z.literal('on'), z.literal('true')]).optional(),
+  minDpi: optionalInt.pipe(z.number().int().min(1).optional()),
+  mustEmbedFonts: z.union([z.literal('on'), z.literal('true')]).optional(),
+  enableCutContour: z.union([z.literal('on'), z.literal('true')]).optional(),
+  cutContourSpotNames: z.string().optional(),
+  enableDieline: z.union([z.literal('on'), z.literal('true')]).optional(),
+  dielineSpotNames: z.string().optional(),
+  maxSpotColors: optionalInt.pipe(z.number().int().min(1).optional())
+});
+
+function slugify(value: string): string {
+  const slug = value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9а-яё]+/gi, '-')
+    .replace(/^-+|-+$/g, '');
+  return slug || `profile-${Date.now()}`;
+}
+
+function parseNames(value?: string): string[] {
+  return (value ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+export function buildProfileFromForm(input: Record<string, unknown>): { slug: string; config: ProfileConfig } {
+  const form = formSchema.parse(input);
+  const slug = slugify(form.name);
+  const cutContourNames = parseNames(form.cutContourSpotNames);
+  const dielineNames = parseNames(form.dielineSpotNames);
+
+  const config: ProfileConfig = {
+    id: slug,
+    name: form.name,
+    description: form.description,
+    type: 'custom_print_profile',
+    bleed: typeof form.bleedMm === 'number' ? { requiredMm: form.bleedMm } : undefined,
+    colors: {
+      forbidRgb: Boolean(form.forbidRgb),
+      maxSpotColors: form.maxSpotColors
+    },
+    fonts: { mustBeEmbedded: Boolean(form.mustEmbedFonts) },
+    images: typeof form.minDpi === 'number' ? { minDpi: form.minDpi } : undefined,
+    cutContour: form.enableCutContour
+      ? { required: true, spotNames: cutContourNames.length ? cutContourNames : ['CutContour'] }
+      : undefined,
+    technicalLayers: form.enableDieline ? { required: ['Dieline'] } : undefined,
+    dieline: form.enableDieline
+      ? { spotNames: dielineNames.length ? dielineNames : ['Dieline', 'DieCut', 'Cut'] }
+      : undefined
+  };
+
+  return { slug, config };
+}

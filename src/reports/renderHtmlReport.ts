@@ -1,0 +1,456 @@
+import type { Issue, PreflightReport } from '../preflight/types.js';
+
+export function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+type DisplayIssue = {
+  number: number;
+  title: string;
+  message: string;
+  issue: Issue;
+  imageIndex?: number;
+  thumbnailUrl?: string;
+};
+
+function statusText(status: PreflightReport['status']): string {
+  return {
+    passed: 'Проверка пройдена',
+    passed_with_warnings: 'Есть предупреждения',
+    failed: 'Есть ошибки'
+  }[status];
+}
+
+function issueClass(severity: string): string {
+  return severity === 'error' ? 'error' : severity === 'warning' ? 'warning' : 'info';
+}
+
+function objectValue(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+function numberValue(value: unknown): number | undefined {
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? numeric : undefined;
+}
+
+function formatValue(value: unknown): string {
+  if (value === undefined || value === null || value === '') return 'не указано';
+  if (typeof value === 'object') return JSON.stringify(value, null, 2);
+  return String(value);
+}
+
+function jobBaseUrl(previewUrl?: string): string | undefined {
+  return previewUrl?.replace(/\/preview$/, '');
+}
+
+function imageThumbUrl(baseUrl: string | undefined, imageIndex: number | undefined): string | undefined {
+  return baseUrl && imageIndex ? `${baseUrl}/images/${imageIndex}` : undefined;
+}
+
+function pagePreviewUrl(baseUrl: string | undefined, page: number): string | undefined {
+  return baseUrl ? `${baseUrl}/pages/${page}/preview` : undefined;
+}
+
+function issuePage(displayIssue: DisplayIssue): number | undefined {
+  const actual = objectValue(displayIssue.issue.actual);
+  return numberValue(displayIssue.issue.page ?? actual.page);
+}
+
+function humanizeLowDpi(issue: Issue, imageIndex: number): Pick<DisplayIssue, 'title' | 'message'> {
+  const actual = objectValue(issue.actual);
+  const expected = objectValue(issue.expected);
+  const page = issue.page ?? actual.page ?? 'неизвестно';
+  const widthPx = actual.widthPx ?? 'неизвестно';
+  const heightPx = actual.heightPx ?? 'неизвестно';
+  const xPpi = actual.xPpi ?? 'неизвестно';
+  const yPpi = actual.yPpi ?? 'неизвестно';
+  const minDpi = expected.minDpi ?? 'заданного профилем';
+
+  return {
+    title: `Картинка #${imageIndex} на странице ${page} выглядит недостаточно четкой для печати`,
+    message: `У этой картинки ${xPpi} x ${yPpi} DPI, а нужно не ниже ${minDpi} DPI. Размер исходника: ${widthPx} x ${heightPx} px. Что сделать: заменить картинку на более крупную или уменьшить ее размер в макете.`
+  };
+}
+
+function humanizeIssue(issue: Issue): Pick<DisplayIssue, 'title' | 'message'> {
+  if (issue.code === 'SPOT_COLORS_FOUND') {
+    return {
+      title: 'В PDF есть spot colors',
+      message: 'Spot color — это отдельная краска или технический цвет: Pantone, белила, лак, фольга, контур резки или другой специальный слой. Если вы не планировали отдельную краску или технический слой, такие цвета лучше перевести в обычный CMYK.'
+    };
+  }
+
+  if (issue.code === 'RGB_OBJECTS_FOUND') {
+    return {
+      title: 'В макете есть RGB-объекты',
+      message: 'RGB подходит для экрана, но для печати обычно нужен CMYK. Что сделать: при экспорте PDF выбрать конвертацию цветов в CMYK-профиль типографии или заранее перевести изображения и объекты в CMYK.'
+    };
+  }
+
+  return { title: issue.title, message: issue.message };
+}
+
+function meaningfulSpotColors(values: unknown[]): string[] {
+  return values.map(String).filter((value) => !['All', 'None'].includes(value));
+}
+
+function isOnlyTechnicalSpotIssue(issue: Issue): boolean {
+  if (issue.code !== 'SPOT_COLORS_FOUND') return false;
+  const actual = Array.isArray(issue.actual) ? issue.actual : [];
+  return meaningfulSpotColors(actual).length === 0;
+}
+
+function buildDisplayIssues(report: PreflightReport, previewUrl?: string): DisplayIssue[] {
+  const baseUrl = jobBaseUrl(previewUrl);
+  let lowDpiFallbackIndex = 0;
+
+  return report.issues.filter((issue) => !isOnlyTechnicalSpotIssue(issue)).map((issue, index) => {
+    if (issue.code === 'LOW_IMAGE_DPI') {
+      const actual = objectValue(issue.actual);
+      const imageIndex = numberValue(actual.imageIndex ?? actual.index) ?? (lowDpiFallbackIndex += 1);
+      const human = humanizeLowDpi(issue, imageIndex);
+      return {
+        number: index + 1,
+        issue,
+        imageIndex,
+        thumbnailUrl: imageThumbUrl(baseUrl, imageIndex),
+        ...human
+      };
+    }
+
+    return {
+      number: index + 1,
+      issue,
+      ...humanizeIssue(issue)
+    };
+  });
+}
+
+function renderTechnicalDetails(issue: Issue): string {
+  if (issue.actual === undefined && issue.expected === undefined) return '';
+  return `<details class="technical">
+    <summary>Технические детали</summary>
+    ${
+      issue.expected !== undefined
+        ? `<div><strong>Ожидалось</strong><pre>${escapeHtml(formatValue(issue.expected))}</pre></div>`
+        : ''
+    }
+    ${
+      issue.actual !== undefined
+        ? `<div><strong>Фактически</strong><pre>${escapeHtml(formatValue(issue.actual))}</pre></div>`
+        : ''
+    }
+  </details>`;
+}
+
+function rgbObjectsFromIssue(issue: Issue): Array<{ objectId: string; context?: string }> {
+  const actual = objectValue(issue.actual);
+  const rgbObjects = actual.rgbObjects;
+  return Array.isArray(rgbObjects)
+    ? rgbObjects
+        .map((item) => objectValue(item))
+        .filter((item) => typeof item.objectId === 'string')
+        .map((item) => ({ objectId: String(item.objectId), context: item.context ? String(item.context) : undefined }))
+    : [];
+}
+
+function rgbImagesFromIssue(issue: Issue): Array<{ imageIndex: number; page: number; widthPx?: number; heightPx?: number; xPpi?: number; yPpi?: number }> {
+  const actual = objectValue(issue.actual);
+  const rgbImages = actual.rgbImages;
+  return Array.isArray(rgbImages)
+    ? rgbImages
+        .map((item) => objectValue(item))
+        .map((item) => ({
+          imageIndex: numberValue(item.imageIndex) ?? 0,
+          page: numberValue(item.page) ?? 0,
+          widthPx: numberValue(item.widthPx),
+          heightPx: numberValue(item.heightPx),
+          xPpi: numberValue(item.xPpi),
+          yPpi: numberValue(item.yPpi)
+        }))
+        .filter((item) => item.imageIndex > 0 && item.page > 0)
+    : [];
+}
+
+function renderRgbVisuals(issue: Issue, previewUrl: string | undefined): string {
+  if (issue.code !== 'RGB_OBJECTS_FOUND') return '';
+  const baseUrl = jobBaseUrl(previewUrl);
+  const rgbImages = rgbImagesFromIssue(issue);
+  const objects = rgbObjectsFromIssue(issue);
+  const pages = [
+    ...new Set(
+      rgbImages.length > 0
+        ? rgbImages.map((image) => image.page)
+        : objects.length > 0
+          ? [1]
+          : []
+    )
+  ];
+
+  const imageCards = rgbImages
+    .map(
+      (image) => `<article class="rgb-card">
+        <div class="thumb">
+          ${baseUrl ? `<img src="${escapeHtml(`${baseUrl}/images/${image.imageIndex}`)}" alt="RGB-изображение ${image.imageIndex}">` : '<span>Нет миниатюры</span>'}
+        </div>
+        <div>
+          <h3>RGB-изображение #${image.imageIndex}</h3>
+          <p>Страница ${image.page}. Это изображение сохранено в RGB, его нужно перевести в CMYK перед печатью.</p>
+          ${
+            image.widthPx && image.heightPx
+              ? `<p class="muted">Размер исходника: ${image.widthPx} x ${image.heightPx} px${image.xPpi && image.yPpi ? `, ${image.xPpi} x ${image.yPpi} DPI` : ''}.</p>`
+              : ''
+          }
+        </div>
+      </article>`
+    )
+    .join('');
+
+  const pageCards = pages
+    .map((page) => {
+      const preview = baseUrl ? pagePreviewUrl(baseUrl, page) : undefined;
+      return `<article class="rgb-page-card">
+        <h3>Страница ${page}</h3>
+        ${preview ? `<img class="page-preview" src="${escapeHtml(preview)}" alt="Страница ${page} с RGB-объектами">` : ''}
+      </article>`;
+    })
+    .join('');
+
+  if (!imageCards && !pageCards) {
+    return `<div class="rgb-visual-list">
+      <strong>Где искать RGB</strong>
+      <p class="muted">PDF сообщает, что RGB есть, но текущими инструментами не удалось получить понятный фрагмент. Проверьте экспорт PDF: включите конвертацию всех цветов в CMYK.</p>
+    </div>`;
+  }
+
+  return `<div class="rgb-visual-list">
+    <strong>Где искать RGB</strong>
+    <p class="muted">Ниже показаны страницы и, если удалось извлечь, сами изображения в RGB. Точные координаты RGB-векторов MVP пока не определяет.</p>
+    ${pageCards ? `<div class="rgb-page-grid">${pageCards}</div>` : ''}
+    ${imageCards ? `<div class="rgb-grid">${imageCards}</div>` : ''}
+  </div>`;
+}
+
+function renderPreview(previewUrl: string | undefined): string {
+  if (!previewUrl) return '';
+  return `<h2>Preview первой страницы</h2>
+    <img class="preview" src="${escapeHtml(previewUrl)}" alt="Preview первой страницы">`;
+}
+
+function renderPageBreakdown(report: PreflightReport, displayIssues: DisplayIssue[], previewUrl: string | undefined): string {
+  const baseUrl = jobBaseUrl(previewUrl);
+  if (!baseUrl || report.document.pageSizes.length === 0) return '';
+
+  const cards = report.document.pageSizes
+    .map((page) => {
+      const pageIssues = displayIssues.filter((displayIssue) => issuePage(displayIssue) === page.page);
+      const rows = pageIssues
+        .map((displayIssue) => `<li><a href="#issue-${displayIssue.number}">#${displayIssue.number} ${escapeHtml(displayIssue.title)}</a></li>`)
+        .join('');
+      const preview = pagePreviewUrl(baseUrl, page.page);
+
+      return `<article class="page-card">
+        <h3>Страница ${page.page}</h3>
+        ${preview ? `<img class="page-preview" src="${escapeHtml(preview)}" alt="Preview страницы ${page.page}">` : ''}
+        ${
+          pageIssues.length > 0
+            ? `<p class="muted">Замечаний на странице: ${pageIssues.length}</p><ul>${rows}</ul>`
+            : '<p class="muted">На этой странице локальных замечаний нет.</p>'
+        }
+      </article>`;
+    })
+    .join('');
+
+  const documentIssues = displayIssues.filter((displayIssue) => issuePage(displayIssue) === undefined);
+  const documentBlock =
+    documentIssues.length > 0
+      ? `<p class="muted">Есть замечания ко всему документу: ${documentIssues
+          .map((displayIssue) => `<a href="#issue-${displayIssue.number}">#${displayIssue.number}</a>`)
+          .join(', ')}.</p>`
+      : '';
+
+  return `<h2>Разбор по страницам</h2>
+    <p class="muted">Каждая страница показана отдельно. Под preview перечислены замечания, которые относятся именно к этой странице.</p>
+    <div class="page-grid">${cards}</div>
+    ${documentBlock}`;
+}
+
+function renderImageCards(displayIssues: DisplayIssue[]): string {
+  const imageIssues = displayIssues.filter((displayIssue) => displayIssue.issue.code === 'LOW_IMAGE_DPI');
+  if (imageIssues.length === 0) return '';
+
+  const cards = imageIssues
+    .map(
+      (displayIssue) => `<article class="image-card" id="image-${displayIssue.imageIndex}">
+        <div class="thumb">
+          ${
+            displayIssue.thumbnailUrl
+              ? `<img src="${escapeHtml(displayIssue.thumbnailUrl)}" alt="Картинка #${displayIssue.imageIndex}">`
+              : '<span>Нет миниатюры</span>'
+          }
+        </div>
+        <div>
+          <h3><span class="issue-number">${displayIssue.number}</span>${escapeHtml(displayIssue.title)}</h3>
+          <p>${escapeHtml(displayIssue.message)}</p>
+          <a href="#issue-${displayIssue.number}">Открыть замечание</a>
+        </div>
+      </article>`
+    )
+    .join('');
+
+  return `<h2>Проблемные картинки</h2>
+    <p class="muted">Ниже показаны сами изображения, которые не проходят по разрешению. Ориентируйтесь на миниатюру, номер страницы и номер замечания.</p>
+    <div class="image-grid">${cards}</div>`;
+}
+
+function renderSpotHelp(report: PreflightReport): string {
+  const spots = meaningfulSpotColors(report.document.spotColors);
+  if (spots.length === 0) return '';
+  const spotList = spots.map((value) => `<span class="chip">${escapeHtml(value)}</span>`).join('');
+
+  return `<section class="help-box">
+    <h2>Что такое spot colors и как их избежать</h2>
+    <p>Spot colors — это не обычные CMYK-цвета, а отдельные краски или технические каналы. Они нужны для Pantone, белил, лака, фольги, высечки, CutContour и других специальных операций.</p>
+    <p>Если вы не планировали такую отдельную краску или технический слой, spot colors могут привести к лишним печатным формам или ошибкам на производстве.</p>
+    <p><strong>Что найдено в этом PDF:</strong></p>
+    <div class="chips">${spotList}</div>
+    <p><strong>Как избежать:</strong> в Illustrator/InDesign проверьте Swatches/Образцы и замените лишние spot colors на Process CMYK. При экспорте PDF включите конвертацию цветов в CMYK, если профиль типографии не требует Pantone, белила, лака или контура резки.</p>
+    <p>Если spot color нужен специально, оставьте его и согласуйте точное имя с типографией. Для резки часто используют имена вроде CutContour, Dieline или DieCut.</p>
+  </section>`;
+}
+
+function renderSpotTechnicalSection(report: PreflightReport): string {
+  const spots = meaningfulSpotColors(report.document.spotColors);
+  if (spots.length === 0) return '';
+  return `<h2>Spot colors</h2>
+    <div class="chips">${spots.map((value) => `<span class="chip">${escapeHtml(value)}</span>`).join('')}</div>`;
+}
+
+export function renderHtmlReport(report: PreflightReport, previewUrl?: string): string {
+  const displayIssues = buildDisplayIssues(report, previewUrl);
+  const imageIssueRows = displayIssues
+    .filter((displayIssue) => displayIssue.issue.code === 'LOW_IMAGE_DPI')
+    .map(
+      (displayIssue) => `
+        <article id="issue-${displayIssue.number}" class="issue warning">
+          <div class="issue-head">
+            <strong class="issue-title"><span class="issue-number">${displayIssue.number}</span>${escapeHtml(displayIssue.title)}</strong>
+            <span>изображение</span>
+          </div>
+          <p>${escapeHtml(displayIssue.message)}</p>
+        </article>`
+    )
+    .join('');
+
+  const issueRows = displayIssues
+    .filter((displayIssue) => displayIssue.issue.code !== 'LOW_IMAGE_DPI')
+    .map(
+      (displayIssue) => `
+        <article id="issue-${displayIssue.number}" class="issue ${issueClass(displayIssue.issue.severity)}">
+          <div class="issue-head">
+            <strong class="issue-title"><span class="issue-number">${displayIssue.number}</span>${escapeHtml(displayIssue.title)}</strong>
+            <span>${escapeHtml(displayIssue.issue.severity)}</span>
+          </div>
+          <p>${escapeHtml(displayIssue.message)}</p>
+          ${renderRgbVisuals(displayIssue.issue, previewUrl)}
+          ${displayIssue.issue.fixHint ? `<p class="hint">${escapeHtml(displayIssue.issue.fixHint)}</p>` : ''}
+        </article>`
+    )
+    .join('');
+
+  return `<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Preflight report</title>
+  <style>
+    :root { color-scheme: light; --ink:#1d1d1f; --muted:#6e6e73; --line:#d7d7dc; --ok:#248a3d; --warn:#b56a00; --err:#d70015; --paper:#fff; --bg:#f5f5f7; --soft:#fbfbfd; --accent:#007aff; --shadow:0 12px 32px rgba(0,0,0,.08); }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Arial, sans-serif; }
+    .page { width:210mm; min-height:297mm; margin:18px auto; padding:18mm; background:var(--paper); border:1px solid rgba(0,0,0,.08); border-radius:8px; box-shadow:var(--shadow); }
+    header { display:flex; justify-content:space-between; gap:24px; border-bottom:1px solid var(--line); padding-bottom:18px; }
+    h1 { margin:0; font-size:30px; line-height:1.12; letter-spacing:0; font-weight:750; }
+    h2 { margin:26px 0 12px; font-size:17px; letter-spacing:0; font-weight:750; }
+    h3 { margin:0 0 8px; font-size:15px; letter-spacing:0; font-weight:700; }
+    .status { text-align:right; font-size:18px; font-weight:700; }
+    .status.passed { color:var(--ok); } .status.passed_with_warnings { color:var(--warn); } .status.failed { color:var(--err); }
+    .meta { margin-top:10px; color:var(--muted); }
+    .summary { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:22px 0; }
+    .metric { border:1px solid var(--line); border-radius:8px; padding:14px; background:var(--soft); }
+    .metric strong { display:block; font-size:26px; line-height:1.1; }
+    .preview { display:block; max-width:100%; max-height:120mm; border:1px solid var(--line); border-radius:8px; object-fit:contain; background:#f8fafc; }
+    .page-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .page-card { border:1px solid var(--line); border-radius:8px; background:var(--soft); padding:12px; break-inside:avoid; }
+    .page-card ul { margin:8px 0 0 18px; padding:0; }
+    .page-preview { display:block; width:100%; max-height:90mm; object-fit:contain; border:1px solid var(--line); border-radius:8px; background:#fff; }
+    .help-box { border:1px solid var(--line); border-radius:8px; background:#f8fafc; padding:14px; margin:16px 0; }
+    .image-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .image-card { display:grid; grid-template-columns:120px 1fr; gap:12px; border:1px solid var(--line); border-radius:8px; padding:12px; background:var(--soft); break-inside:avoid; }
+    .thumb { width:120px; height:120px; display:grid; place-items:center; border:1px solid var(--line); border-radius:8px; background:#fff; overflow:hidden; color:var(--muted); }
+    .thumb img { max-width:100%; max-height:100%; object-fit:contain; }
+    .issue { border:1px solid var(--line); border-left:4px solid var(--line); border-radius:8px; padding:12px 14px; margin:10px 0; background:var(--soft); break-inside:avoid; }
+    .issue.error { border-color:var(--err); } .issue.warning { border-color:var(--warn); } .issue.info { border-color:var(--ok); }
+    .issue-head { display:flex; justify-content:space-between; gap:12px; }
+    .issue-head span, .hint, .muted { color:var(--muted); }
+    .issue-number { display:inline-grid; place-items:center; width:26px; height:26px; flex:0 0 auto; margin-right:8px; border-radius:50%; background:var(--accent); color:#fff; font-weight:700; }
+    .issue-title { display:inline-flex; align-items:center; gap:0; }
+    .technical { margin-top:8px; color:var(--muted); }
+    .technical pre { margin:4px 0 8px; padding:9px; white-space:pre-wrap; background:#fff; border:1px solid var(--line); border-radius:8px; font:12px/1.4 Consolas, monospace; color:var(--ink); }
+    .rgb-visual-list { margin:12px 0; padding:12px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+    .rgb-page-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:10px; }
+    .rgb-page-card { border:1px solid var(--line); border-radius:8px; background:var(--soft); padding:10px; break-inside:avoid; }
+    .rgb-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px; }
+    .rgb-card { display:grid; grid-template-columns:120px 1fr; gap:12px; border:1px solid var(--line); border-radius:8px; padding:12px; background:var(--soft); break-inside:avoid; }
+    table { width:100%; border-collapse:separate; border-spacing:0; margin-top:8px; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+    th, td { border-bottom:1px solid var(--line); padding:8px 10px; text-align:left; }
+    tr:last-child td { border-bottom:0; }
+    th { background:#f5f5f7; color:var(--muted); font-size:13px; font-weight:650; }
+    .chips { display:flex; flex-wrap:wrap; gap:6px; }
+    .chip { border:1px solid var(--line); border-radius:999px; padding:4px 8px; background:var(--soft); }
+    @media (max-width:720px) { .page { width:auto; margin:0; padding:18px; } .page-grid, .image-grid, .image-card, .rgb-page-grid, .rgb-grid, .rgb-card { grid-template-columns:1fr; } .thumb { width:100%; } }
+    @media print {
+      body { background:#fff; }
+      .page { width:auto; min-height:auto; margin:0; padding:12mm; box-shadow:none; }
+      header, h2, h3 { break-after:avoid; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header>
+      <div>
+        <h1>Preflight отчет</h1>
+        <div class="meta">
+          Файл: ${escapeHtml(report.fileName ?? 'PDF')}<br>
+          Профиль: ${escapeHtml(report.profileName)}<br>
+          Дата: ${escapeHtml(new Date(report.generatedAt).toLocaleString('ru-RU'))}
+        </div>
+      </div>
+      <div class="status ${report.status}">${statusText(report.status)}</div>
+    </header>
+
+    <section class="summary">
+      <div class="metric"><strong>${report.summary.errors}</strong>Ошибки</div>
+      <div class="metric"><strong>${report.summary.warnings}</strong>Предупреждения</div>
+      <div class="metric"><strong>${report.summary.infos}</strong>Информация</div>
+    </section>
+
+    ${renderPreview(previewUrl)}
+    ${renderPageBreakdown(report, displayIssues, previewUrl)}
+    ${renderImageCards(displayIssues)}
+    ${renderSpotHelp(report)}
+
+    ${imageIssueRows ? `<h2>Что исправить на страницах</h2>${imageIssueRows}` : ''}
+    ${issueRows ? `<h2>Замечания ко всему документу</h2>${issueRows}` : ''}
+    ${displayIssues.length === 0 ? '<p class="muted">Замечаний нет.</p>' : ''}
+  </main>
+</body>
+</html>`;
+}

@@ -1,0 +1,31 @@
+{
+  "id": "flexo-label",
+  "name": "Flexo Label",
+  "type": "flexo",
+  "bleed": {
+    "requiredMm": 2
+  },
+  "colors": {
+    "forbidRgb": true,
+    "maxSpotColors": 8,
+    "allowedColorSpaces": ["DeviceCMYK", "Separation", "DeviceN"]
+  },
+  "technicalLayers": {
+    "required": ["Dieline"],
+    "optional": ["White", "Varnish", "Foil"]
+  },
+  "dieline": {
+    "spotNames": ["Dieline", "DieCut", "Cut"],
+    "mustOverprint": true
+  },
+  "whiteInk": {
+    "spotNames": ["White", "OpaqueWhite", "Белила"],
+    "mustBeSpot": true
+  },
+  "images": {
+    "minDpi": 250
+  },
+  "fonts": {
+    "mustBeEmbedded": true
+  }
+}

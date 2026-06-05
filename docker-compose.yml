@@ -1,0 +1,52 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: prepress
+      POSTGRES_PASSWORD: prepress
+      POSTGRES_DB: prepress
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+
+  app:
+    build: .
+    command: sh -c "until npx prisma db push; do sleep 2; done && npm run seed && npm run dev:api"
+    environment:
+      DATABASE_URL: postgresql://prepress:prepress@postgres:5432/prepress?schema=public
+      REDIS_URL: redis://redis:6379
+      UPLOAD_DIR: /app/uploads
+      PORT: 3000
+    ports:
+      - "3000:3000"
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - ./uploads:/app/uploads
+    depends_on:
+      - postgres
+      - redis
+
+  worker:
+    build: .
+    command: sh -c "until npm run seed; do sleep 2; done && npm run dev:worker"
+    environment:
+      DATABASE_URL: postgresql://prepress:prepress@postgres:5432/prepress?schema=public
+      REDIS_URL: redis://redis:6379
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - ./uploads:/app/uploads
+    depends_on:
+      - postgres
+      - redis
+
+volumes:
+  postgres-data:

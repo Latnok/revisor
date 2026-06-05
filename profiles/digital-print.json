@@ -1,0 +1,25 @@
+{
+  "id": "digital-print",
+  "name": "Digital / Offset Print",
+  "type": "commercial_print",
+  "page": {
+    "widthMm": null,
+    "heightMm": null,
+    "toleranceMm": 1,
+    "allowAnySize": true
+  },
+  "bleed": {
+    "requiredMm": 3
+  },
+  "colors": {
+    "forbidRgb": true,
+    "allowedColorSpaces": ["DeviceCMYK", "DeviceGray", "Separation", "DeviceN"]
+  },
+  "fonts": {
+    "mustBeEmbedded": true
+  },
+  "images": {
+    "minDpi": 250,
+    "recommendedDpi": 300
+  }
+}

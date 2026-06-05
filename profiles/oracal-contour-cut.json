@@ -1,0 +1,20 @@
+{
+  "id": "oracal-contour-cut",
+  "name": "Oracal / Contour Cut",
+  "type": "vinyl_cut",
+  "bleed": {
+    "requiredMm": 2
+  },
+  "colors": {
+    "forbidRgb": true
+  },
+  "cutContour": {
+    "required": true,
+    "spotNames": ["CutContour", "KissCut", "ThruCut"],
+    "mustBeVector": true,
+    "mustOverprint": true
+  },
+  "whiteInk": {
+    "spotNames": ["White", "White_Ink", "OpaqueWhite", "Белила"]
+  }
+}

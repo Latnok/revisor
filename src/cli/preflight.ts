@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { analyzePdf } from '../preflight/analyzePdf.js';
 import { runChecks } from '../preflight/runChecks.js';
+import { checkSafeMargin } from '../preflight/checks/safeMargin.js';
 import { buildReport } from '../reports/buildReport.js';
 import { generatePreview } from '../preflight/tools/preview.js';
 import type { ProfileConfig } from '../preflight/types.js';
@@ -15,7 +16,10 @@ async function main(): Promise<void> {
 
   const profile = JSON.parse(await fs.readFile(profilePath, 'utf8')) as ProfileConfig;
   const analysis = await analyzePdf(filePath);
-  const issues = runChecks(analysis, profile);
+  const issues = [
+    ...runChecks(analysis, profile),
+    ...(await checkSafeMargin(filePath, analysis, profile))
+  ];
   const report = buildReport(analysis, profile, issues, path.basename(filePath));
   const previewOutput = path.join(path.dirname(filePath), `${path.basename(filePath, path.extname(filePath))}.preview.png`);
   await generatePreview(filePath, previewOutput);

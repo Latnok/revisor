@@ -4,6 +4,8 @@ TypeScript/Node.js MVP for PDF preflight checks with print profiles, JSON report
 
 ## Run With Docker
 
+Create a local `.env` from `.env.example` and replace all `change-me-*` values.
+
 ```bash
 docker compose up --build
 ```
@@ -14,7 +16,32 @@ Open:
 http://localhost:3000
 ```
 
-The compose setup starts PostgreSQL, Redis, the Fastify API, and the BullMQ worker. The API and worker run `prisma db push` with retry and seed the builtin profiles on startup.
+The compose setup starts PostgreSQL, Redis, a one-shot Prisma migration service, the Fastify API, the BullMQ worker, and an uploads cleanup service. The production compose file requires basic auth, keeps PostgreSQL and Redis off the host network, seeds builtin profiles on startup, stores uploads in a named volume, and applies CPU/RAM/pid/tmpfs limits to the app, worker, migration, and cleanup containers.
+
+Upload abuse protection is configured with:
+
+```text
+UPLOAD_RATE_WINDOW_MS=60000
+UPLOAD_RATE_MAX=5
+UPLOAD_CONCURRENT_MAX=2
+QUEUE_DEPTH_MAX=20
+```
+
+Old job artifacts and database records are removed by the cleanup service:
+
+```text
+CLEANUP_RETENTION_DAYS=3
+REPORT_RETENTION_DAYS=3
+CLEANUP_INTERVAL_MS=86400000
+```
+
+When a report is generated, the worker creates a public `/r/<token>` link. The link can be shared without login and stays available for `REPORT_RETENTION_DAYS` days. Report issues have workflow statuses stored in the database: `надо сделать`, `в процессе`, `сделано`, `требуется помощь`.
+
+Run cleanup once manually with:
+
+```bash
+npm run cleanup:jobs
+```
 
 ## CLI
 
@@ -35,6 +62,7 @@ pdfinfo, pdffonts, pdfimages, qpdf, pdftoppm
 ```bash
 npm run typecheck
 npm test
+npm run build
 npm run seed
 ```
 

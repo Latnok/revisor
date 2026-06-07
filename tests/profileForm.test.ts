@@ -14,11 +14,13 @@ describe('buildProfileFromForm', () => {
       cutContourSpotNames: 'CutContour,KissCut',
       enableDieline: 'on',
       dielineSpotNames: 'Dieline,DieCut',
-      maxSpotColors: '8'
+      maxSpotColors: '8',
+      maxTotalInkPercent: '280'
     });
 
     expect(slug).toBe('print-house');
     expect(config.colors?.forbidRgb).toBe(true);
+    expect(config.colors?.maxTotalInkPercent).toBe(280);
     expect(config.cutContour?.spotNames).toEqual(['CutContour', 'KissCut']);
     expect(config.dieline?.spotNames).toEqual(['Dieline', 'DieCut']);
   });

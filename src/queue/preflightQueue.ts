@@ -16,5 +16,10 @@ export type PreflightJobData = {
 export const preflightQueue = new Queue('preflight', { connection });
 
 export async function enqueuePreflight(jobId: string): Promise<void> {
-  await preflightQueue.add('preflight', { jobId }, { attempts: 2, backoff: { type: 'fixed', delay: 3000 } });
+  await preflightQueue.add('preflight', { jobId }, {
+    attempts: config.queueAttempts,
+    backoff: { type: 'fixed', delay: config.queueBackoffMs },
+    removeOnComplete: { age: 24 * 60 * 60, count: 1000 },
+    removeOnFail: { age: 7 * 24 * 60 * 60, count: 1000 }
+  });
 }

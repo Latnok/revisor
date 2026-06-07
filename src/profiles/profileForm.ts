@@ -27,7 +27,8 @@ const formSchema = z.object({
   cutContourSpotNames: z.string().optional(),
   enableDieline: z.union([z.literal('on'), z.literal('true')]).optional(),
   dielineSpotNames: z.string().optional(),
-  maxSpotColors: optionalInt.pipe(z.number().int().min(1).optional())
+  maxSpotColors: optionalInt.pipe(z.number().int().min(1).optional()),
+  maxTotalInkPercent: optionalInt.pipe(z.number().int().min(1).max(400).optional())
 });
 
 function slugify(value: string): string {
@@ -60,7 +61,8 @@ export function buildProfileFromForm(input: Record<string, unknown>): { slug: st
     bleed: typeof form.bleedMm === 'number' ? { requiredMm: form.bleedMm } : undefined,
     colors: {
       forbidRgb: Boolean(form.forbidRgb),
-      maxSpotColors: form.maxSpotColors
+      maxSpotColors: form.maxSpotColors,
+      maxTotalInkPercent: form.maxTotalInkPercent
     },
     fonts: { mustBeEmbedded: Boolean(form.mustEmbedFonts) },
     images: typeof form.minDpi === 'number' ? { minDpi: form.minDpi } : undefined,

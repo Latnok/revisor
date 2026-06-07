@@ -15,9 +15,46 @@ model Job {
   originalPath String
   previewPath  String?
   report       Json?
+  shareToken   String?  @unique
+  reportExpiresAt DateTime?
   error        String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+  issueStatuses ReportIssueStatus[]
+  processingLogs ProcessingLog[]
+}
+
+model ReportIssueStatus {
+  id        String   @id @default(uuid())
+  jobId     String
+  issueKey  String
+  status    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, issueKey])
+  @@index([jobId])
+}
+
+model ProcessingLog {
+  id                 String   @id @default(uuid())
+  jobId              String
+  fileName           String?
+  fileSizeBytes      Int?
+  browserFingerprint String
+  ip                 String?
+  userAgent          String?
+  link               String?
+  status             String
+  error              String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  job                Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@index([status])
+  @@index([jobId])
 }
 
 model PrintProfile {

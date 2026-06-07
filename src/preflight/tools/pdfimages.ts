@@ -1,4 +1,5 @@
 import { execa } from 'execa';
+import { config } from '../../config.js';
 import type { PdfImage } from '../types.js';
 
 export function parsePdfImagesOutput(stdout: string): PdfImage[] {
@@ -27,6 +28,6 @@ export function parsePdfImagesOutput(stdout: string): PdfImage[] {
 }
 
 export async function readPdfImages(filePath: string): Promise<PdfImage[]> {
-  const { stdout } = await execa('pdfimages', ['-list', filePath]);
+  const { stdout } = await execa('pdfimages', ['-list', filePath], { timeout: config.pdfToolTimeoutMs });
   return parsePdfImagesOutput(stdout);
 }

@@ -1,4 +1,5 @@
 import { execa } from 'execa';
+import { config } from '../../config.js';
 import type { PdfFont } from '../types.js';
 
 export function parsePdfFontsOutput(stdout: string): PdfFont[] {
@@ -21,6 +22,6 @@ export function parsePdfFontsOutput(stdout: string): PdfFont[] {
 }
 
 export async function readPdfFonts(filePath: string): Promise<PdfFont[]> {
-  const { stdout } = await execa('pdffonts', [filePath]);
+  const { stdout } = await execa('pdffonts', [filePath], { timeout: config.pdfToolTimeoutMs });
   return parsePdfFontsOutput(stdout);
 }

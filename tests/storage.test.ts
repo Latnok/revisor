@@ -5,7 +5,7 @@ import { Readable } from 'node:stream';
 import type { MultipartFile } from '@fastify/multipart';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { config } from '../src/config.js';
-import { originalPdfPath, saveUploadedPdf } from '../src/storage/localStorage.js';
+import { InvalidPdfError, originalPdfPath, saveUploadedPdf } from '../src/storage/localStorage.js';
 
 let previousUploadDir: string;
 let tempUploadDir: string;
@@ -31,5 +31,13 @@ describe('local storage', () => {
 
     expect(outputPath).toBe(originalPdfPath('job-1'));
     await expect(fs.readFile(outputPath, 'utf8')).resolves.toBe('%PDF-1.7\n');
+  });
+
+  it('rejects uploads without a PDF signature', async () => {
+    const upload = {
+      file: Readable.from([Buffer.from('not a pdf')])
+    } as unknown as MultipartFile;
+
+    await expect(saveUploadedPdf('job-2', upload)).rejects.toBeInstanceOf(InvalidPdfError);
   });
 });

@@ -2,51 +2,170 @@ services:
   postgres:
     image: postgres:16
     environment:
-      POSTGRES_USER: prepress
-      POSTGRES_PASSWORD: prepress
-      POSTGRES_DB: prepress
-    ports:
-      - "5432:5432"
+      POSTGRES_USER: ${POSTGRES_USER:-prepress}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-prepress}
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-prepress} -d ${POSTGRES_DB:-prepress}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   redis:
     image: redis:7
-    ports:
-      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD}"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:?set REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   app:
     build: .
-    command: sh -c "until npx prisma db push; do sleep 2; done && npm run seed && npm run dev:api"
+    command: npm run start:api
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    cpus: "${APP_CPUS:-1.0}"
+    mem_limit: "${APP_MEMORY:-512m}"
+    pids_limit: 256
     environment:
-      DATABASE_URL: postgresql://prepress:prepress@postgres:5432/prepress?schema=public
-      REDIS_URL: redis://redis:6379
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-prepress}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-prepress}?schema=public
+      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379
       UPLOAD_DIR: /app/uploads
+      TMPDIR: /tmp
+      XDG_CACHE_HOME: /tmp/.cache
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      SESSION_TTL_MS: ${SESSION_TTL_MS:-43200000}
+      SECURE_COOKIES: ${SECURE_COOKIES:-false}
       PORT: 3000
+      PREPRESS_BASIC_USER: ${PREPRESS_BASIC_USER:?set PREPRESS_BASIC_USER}
+      PREPRESS_BASIC_PASSWORD: ${PREPRESS_BASIC_PASSWORD:?set PREPRESS_BASIC_PASSWORD}
+      MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-104857600}
+      PDF_TOOL_TIMEOUT_MS: ${PDF_TOOL_TIMEOUT_MS:-60000}
+      UPLOAD_RATE_WINDOW_MS: ${UPLOAD_RATE_WINDOW_MS:-60000}
+      UPLOAD_RATE_MAX: ${UPLOAD_RATE_MAX:-5}
+      UPLOAD_CONCURRENT_MAX: ${UPLOAD_CONCURRENT_MAX:-2}
+      QUEUE_DEPTH_MAX: ${QUEUE_DEPTH_MAX:-20}
     ports:
-      - "3000:3000"
+      - "${APP_BIND:-127.0.0.1}:3000:3000"
     volumes:
-      - .:/app
-      - /app/node_modules
-      - ./uploads:/app/uploads
+      - uploads:/app/uploads
+    tmpfs:
+      - /tmp:size=${APP_TMPFS_SIZE:-128m},mode=1777
     depends_on:
-      - postgres
-      - redis
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   worker:
     build: .
-    command: sh -c "until npm run seed; do sleep 2; done && npm run dev:worker"
+    command: npm run start:worker
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    cpus: "${WORKER_CPUS:-1.0}"
+    mem_limit: "${WORKER_MEMORY:-768m}"
+    pids_limit: 256
     environment:
-      DATABASE_URL: postgresql://prepress:prepress@postgres:5432/prepress?schema=public
-      REDIS_URL: redis://redis:6379
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-prepress}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-prepress}?schema=public
+      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379
       UPLOAD_DIR: /app/uploads
+      TMPDIR: /tmp
+      XDG_CACHE_HOME: /tmp/.cache
+      PREPRESS_BASIC_USER: ${PREPRESS_BASIC_USER:?set PREPRESS_BASIC_USER}
+      PREPRESS_BASIC_PASSWORD: ${PREPRESS_BASIC_PASSWORD:?set PREPRESS_BASIC_PASSWORD}
+      MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-104857600}
+      PDF_TOOL_TIMEOUT_MS: ${PDF_TOOL_TIMEOUT_MS:-60000}
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-1}
+      REPORT_RETENTION_DAYS: ${REPORT_RETENTION_DAYS:-3}
     volumes:
-      - .:/app
-      - /app/node_modules
-      - ./uploads:/app/uploads
+      - uploads:/app/uploads
+    tmpfs:
+      - /tmp:size=${WORKER_TMPFS_SIZE:-512m},mode=1777
     depends_on:
-      - postgres
-      - redis
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  migrate:
+    build: .
+    command: npm run prisma:migrate
+    restart: "no"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    cpus: "${MIGRATE_CPUS:-0.5}"
+    mem_limit: "${MIGRATE_MEMORY:-256m}"
+    pids_limit: 128
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-prepress}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-prepress}?schema=public
+      TMPDIR: /tmp
+      XDG_CACHE_HOME: /tmp/.cache
+    tmpfs:
+      - /tmp:size=${MIGRATE_TMPFS_SIZE:-128m},mode=1777
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  cleanup:
+    build: .
+    command: npm run start:cleanup
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    cpus: "${CLEANUP_CPUS:-0.25}"
+    mem_limit: "${CLEANUP_MEMORY:-256m}"
+    pids_limit: 128
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-prepress}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-prepress}?schema=public
+      UPLOAD_DIR: /app/uploads
+      CLEANUP_RETENTION_DAYS: ${CLEANUP_RETENTION_DAYS:-3}
+      REPORT_RETENTION_DAYS: ${REPORT_RETENTION_DAYS:-3}
+      CLEANUP_INTERVAL_MS: ${CLEANUP_INTERVAL_MS:-86400000}
+      TMPDIR: /tmp
+      XDG_CACHE_HOME: /tmp/.cache
+    volumes:
+      - uploads:/app/uploads
+    tmpfs:
+      - /tmp:size=${CLEANUP_TMPFS_SIZE:-64m},mode=1777
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
 
 volumes:
   postgres-data:
+  redis-data:
+  uploads:

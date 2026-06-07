@@ -5,6 +5,12 @@ import { pipeline } from 'node:stream/promises';
 import type { MultipartFile } from '@fastify/multipart';
 import { config } from '../config.js';
 
+export class InvalidPdfError extends Error {
+  constructor() {
+    super('Uploaded file is not a valid PDF');
+  }
+}
+
 export function jobDir(jobId: string): string {
   return path.join(config.uploadDir, jobId);
 }
@@ -36,5 +42,17 @@ export async function saveUploadedPdf(jobId: string, file: MultipartFile): Promi
   const outputPath = originalPdfPath(jobId);
   await fs.mkdir(path.dirname(outputPath), { recursive: true });
   await pipeline(file.file, createWriteStream(outputPath));
+
+  const handle = await fs.open(outputPath, 'r');
+  try {
+    const buffer = Buffer.alloc(5);
+    const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
+    if (bytesRead !== buffer.length || buffer.toString('ascii') !== '%PDF-') {
+      throw new InvalidPdfError();
+    }
+  } finally {
+    await handle.close();
+  }
+
   return outputPath;
 }

@@ -1,6 +1,18 @@
-FROM node:22-bookworm
+FROM node:22-bookworm AS build
 
-RUN apt-get update && apt-get install -y \
+WORKDIR /app
+
+COPY package*.json ./
+COPY prisma ./prisma
+RUN npm ci
+
+COPY tsconfig.json ./
+COPY src ./src
+RUN npx prisma generate && npm run build && npm prune --omit=dev
+
+FROM node:22-bookworm AS runtime
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
   poppler-utils \
   qpdf \
   ghostscript \
@@ -9,12 +21,16 @@ RUN apt-get update && apt-get install -y \
   exiftool \
   && rm -rf /var/lib/apt/lists/*
 
+ENV NODE_ENV=production
 WORKDIR /app
 
-COPY package*.json ./
-RUN npm install
+COPY --from=build /app/package*.json ./
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+COPY --from=build /app/prisma ./prisma
 
-COPY . .
-RUN npx prisma generate
+RUN mkdir -p /app/uploads && chown -R node:node /app
 
-CMD ["npm", "run", "dev:api"]
+USER node
+
+CMD ["npm", "run", "start:api"]

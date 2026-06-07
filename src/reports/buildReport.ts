@@ -12,6 +12,7 @@ export function buildReport(
 
   return {
     status: errors > 0 ? 'failed' : warnings > 0 ? 'passed_with_warnings' : 'passed',
+    printStatus: errors > 0 ? 'Critical' : warnings > 0 ? 'Warning' : 'OK',
     profileId: profile.id,
     profileName: profile.name,
     generatedAt: new Date().toISOString(),

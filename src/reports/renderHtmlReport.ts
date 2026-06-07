@@ -14,9 +14,51 @@ type DisplayIssue = {
   title: string;
   message: string;
   issue: Issue;
+  issueKey: string;
   imageIndex?: number;
   thumbnailUrl?: string;
 };
+
+export type IssueWorkflowStatus = 'todo' | 'in_progress' | 'done' | 'needs_help';
+
+export type HtmlReportOptions = {
+  previewUrl?: string;
+  shareUrl?: string;
+  expiresAt?: Date | string | null;
+  issueStatuses?: Record<string, IssueWorkflowStatus>;
+  issueStatusEndpoint?: string;
+};
+
+const ISSUE_STATUS_LABELS: Record<IssueWorkflowStatus, string> = {
+  todo: 'надо сделать',
+  in_progress: 'в процессе',
+  done: 'сделано',
+  needs_help: 'требуется помощь'
+};
+
+function issueKey(issue: Issue, index: number): string {
+  return `${index + 1}:${issue.code}`;
+}
+
+function renderIssueStatusControl(displayIssue: DisplayIssue, options: HtmlReportOptions): string {
+  const endpoint = options.issueStatusEndpoint;
+  if (!endpoint) return '';
+  const current = options.issueStatuses?.[displayIssue.issueKey] ?? 'todo';
+  const choices = Object.entries(ISSUE_STATUS_LABELS)
+    .map(
+      ([value, label]) => `<button type="button" class="issue-status-button ${value === current ? 'active' : ''}" data-issue-status-button data-status="${escapeHtml(value)}">${escapeHtml(label)}</button>`
+    )
+    .join('');
+
+  return `<div class="issue-status-control" data-issue-status-control data-issue-key="${escapeHtml(displayIssue.issueKey)}" data-endpoint="${escapeHtml(endpoint)}" data-current-status="${escapeHtml(current)}">
+    <span>Статус</span>
+    <div class="issue-status-buttons">${choices}</div>
+  </div>`;
+}
+
+function issueWorkflowClass(displayIssue: DisplayIssue, options: HtmlReportOptions): string {
+  return `workflow-${options.issueStatuses?.[displayIssue.issueKey] ?? 'todo'}`;
+}
 
 function statusText(status: PreflightReport['status']): string {
   return {
@@ -24,6 +66,10 @@ function statusText(status: PreflightReport['status']): string {
     passed_with_warnings: 'Есть предупреждения',
     failed: 'Есть ошибки'
   }[status];
+}
+
+function printStatusText(report: PreflightReport): string {
+  return report.printStatus ?? (report.status === 'failed' ? 'Critical' : report.status === 'passed_with_warnings' ? 'Warning' : 'OK');
 }
 
 function issueClass(severity: string): string {
@@ -118,6 +164,7 @@ function buildDisplayIssues(report: PreflightReport, previewUrl?: string): Displ
       return {
         number: index + 1,
         issue,
+        issueKey: issueKey(issue, index),
         imageIndex,
         thumbnailUrl: imageThumbUrl(baseUrl, imageIndex),
         ...human
@@ -127,6 +174,7 @@ function buildDisplayIssues(report: PreflightReport, previewUrl?: string): Displ
     return {
       number: index + 1,
       issue,
+      issueKey: issueKey(issue, index),
       ...humanizeIssue(issue)
     };
   });
@@ -332,17 +380,31 @@ function renderSpotTechnicalSection(report: PreflightReport): string {
     <div class="chips">${spots.map((value) => `<span class="chip">${escapeHtml(value)}</span>`).join('')}</div>`;
 }
 
-export function renderHtmlReport(report: PreflightReport, previewUrl?: string): string {
+function renderShareBox(options: HtmlReportOptions): string {
+  if (!options.shareUrl) return '';
+  const expiresAt = options.expiresAt ? new Date(options.expiresAt).toLocaleString('ru-RU') : undefined;
+  return `<section class="share-box">
+    <strong>Ссылка на отчет</strong>
+    <p class="muted">Этой ссылкой можно поделиться без логина. Отчет хранится 3 суток${expiresAt ? `, до ${escapeHtml(expiresAt)}` : ''}.</p>
+    <code>${escapeHtml(options.shareUrl)}</code>
+  </section>`;
+}
+
+export function renderHtmlReport(report: PreflightReport, optionsOrPreviewUrl?: HtmlReportOptions | string): string {
+  const options: HtmlReportOptions =
+    typeof optionsOrPreviewUrl === 'string' ? { previewUrl: optionsOrPreviewUrl } : (optionsOrPreviewUrl ?? {});
+  const previewUrl = options.previewUrl;
   const displayIssues = buildDisplayIssues(report, previewUrl);
   const imageIssueRows = displayIssues
     .filter((displayIssue) => displayIssue.issue.code === 'LOW_IMAGE_DPI')
     .map(
       (displayIssue) => `
-        <article id="issue-${displayIssue.number}" class="issue warning">
+        <article id="issue-${displayIssue.number}" class="issue warning ${issueWorkflowClass(displayIssue, options)}">
           <div class="issue-head">
             <strong class="issue-title"><span class="issue-number">${displayIssue.number}</span>${escapeHtml(displayIssue.title)}</strong>
             <span>изображение</span>
           </div>
+          ${renderIssueStatusControl(displayIssue, options)}
           <p>${escapeHtml(displayIssue.message)}</p>
         </article>`
     )
@@ -352,11 +414,12 @@ export function renderHtmlReport(report: PreflightReport, previewUrl?: string): 
     .filter((displayIssue) => displayIssue.issue.code !== 'LOW_IMAGE_DPI')
     .map(
       (displayIssue) => `
-        <article id="issue-${displayIssue.number}" class="issue ${issueClass(displayIssue.issue.severity)}">
+        <article id="issue-${displayIssue.number}" class="issue ${issueClass(displayIssue.issue.severity)} ${issueWorkflowClass(displayIssue, options)}">
           <div class="issue-head">
             <strong class="issue-title"><span class="issue-number">${displayIssue.number}</span>${escapeHtml(displayIssue.title)}</strong>
             <span>${escapeHtml(displayIssue.issue.severity)}</span>
           </div>
+          ${renderIssueStatusControl(displayIssue, options)}
           <p>${escapeHtml(displayIssue.message)}</p>
           ${renderRgbVisuals(displayIssue.issue, previewUrl)}
           ${displayIssue.issue.fixHint ? `<p class="hint">${escapeHtml(displayIssue.issue.fixHint)}</p>` : ''}
@@ -399,6 +462,18 @@ export function renderHtmlReport(report: PreflightReport, previewUrl?: string): 
     .issue.error { border-color:var(--err); } .issue.warning { border-color:var(--warn); } .issue.info { border-color:var(--ok); }
     .issue-head { display:flex; justify-content:space-between; gap:12px; }
     .issue-head span, .hint, .muted { color:var(--muted); }
+    .share-box { border:1px solid var(--line); border-radius:8px; background:#f8fafc; padding:14px; margin:18px 0; }
+    .share-box code { display:block; overflow:auto; white-space:nowrap; padding:9px; margin-top:8px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+    .issue.workflow-todo { background:#fffaf0; }
+    .issue.workflow-in_progress { background:#eef5ff; }
+    .issue.workflow-done { background:#f0fff4; opacity:.82; }
+    .issue.workflow-needs_help { background:#fff1f2; }
+    .issue-status-control { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:10px 0; color:var(--muted); font-size:13px; font-weight:650; }
+    .issue-status-buttons { display:inline-flex; flex-wrap:wrap; gap:6px; }
+    .issue-status-button { border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); padding:6px 9px; font:inherit; cursor:pointer; }
+    .issue-status-button:hover { border-color:var(--accent); }
+    .issue-status-button.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+    .issue-status-button[disabled] { opacity:.55; cursor:wait; }
     .issue-number { display:inline-grid; place-items:center; width:26px; height:26px; flex:0 0 auto; margin-right:8px; border-radius:50%; background:var(--accent); color:#fff; font-weight:700; }
     .issue-title { display:inline-flex; align-items:center; gap:0; }
     .technical { margin-top:8px; color:var(--muted); }
@@ -433,7 +508,7 @@ export function renderHtmlReport(report: PreflightReport, previewUrl?: string): 
           Дата: ${escapeHtml(new Date(report.generatedAt).toLocaleString('ru-RU'))}
         </div>
       </div>
-      <div class="status ${report.status}">${statusText(report.status)}</div>
+      <div class="status ${report.status}">${escapeHtml(printStatusText(report))}<br><span class="muted">${statusText(report.status)}</span></div>
     </header>
 
     <section class="summary">
@@ -441,6 +516,8 @@ export function renderHtmlReport(report: PreflightReport, previewUrl?: string): 
       <div class="metric"><strong>${report.summary.warnings}</strong>Предупреждения</div>
       <div class="metric"><strong>${report.summary.infos}</strong>Информация</div>
     </section>
+
+    ${renderShareBox(options)}
 
     ${renderPreview(previewUrl)}
     ${renderPageBreakdown(report, displayIssues, previewUrl)}
@@ -451,6 +528,39 @@ export function renderHtmlReport(report: PreflightReport, previewUrl?: string): 
     ${issueRows ? `<h2>Замечания ко всему документу</h2>${issueRows}` : ''}
     ${displayIssues.length === 0 ? '<p class="muted">Замечаний нет.</p>' : ''}
   </main>
+  <script>
+    const workflowClasses = ['workflow-todo', 'workflow-in_progress', 'workflow-done', 'workflow-needs_help'];
+    document.querySelectorAll('[data-issue-status-control]').forEach((control) => {
+      const endpoint = control.dataset.endpoint;
+      const issueKey = control.dataset.issueKey;
+      const issueCard = control.closest('.issue');
+      const buttons = [...control.querySelectorAll('[data-issue-status-button]')];
+
+      buttons.forEach((button) => {
+        button.addEventListener('click', async () => {
+          const status = button.dataset.status;
+          if (!endpoint || !issueKey || !status || button.classList.contains('active')) return;
+          buttons.forEach((item) => { item.disabled = true; });
+          try {
+            const response = await fetch(endpoint, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ issueKey, status })
+            });
+            if (!response.ok) throw new Error('status update failed');
+            buttons.forEach((item) => item.classList.toggle('active', item === button));
+            issueCard?.classList.remove(...workflowClasses);
+            issueCard?.classList.add('workflow-' + status);
+            control.dataset.currentStatus = status;
+          } catch {
+            alert('Не удалось сохранить статус. Попробуйте еще раз.');
+          } finally {
+            buttons.forEach((item) => { item.disabled = false; });
+          }
+        });
+      });
+    });
+  </script>
 </body>
 </html>`;
 }

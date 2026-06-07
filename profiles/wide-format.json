@@ -1,0 +1,34 @@
+{
+  "id": "wide-format",
+  "name": "Wide Format",
+  "type": "wide_format",
+  "safeMargin": {
+    "requiredMm": 20
+  },
+  "colors": {
+    "forbidRgb": true,
+    "maxTotalInkPercent": 280,
+    "allowedColorSpaces": ["DeviceCMYK", "DeviceGray", "Separation", "DeviceN"]
+  },
+  "pdf": {
+    "requireOutputIntent": true
+  },
+  "fonts": {
+    "mustBeEmbedded": true
+  },
+  "images": {
+    "minDpi": 72,
+    "recommendedDpi": 150
+  },
+  "lines": {
+    "minWidthMm": 0.3,
+    "flagHairlines": true
+  },
+  "effects": {
+    "warnTransparency": true,
+    "warnLayers": true,
+    "forbidHiddenLayers": true,
+    "warnHiddenObjects": true,
+    "forbidWhiteOverprint": true
+  }
+}

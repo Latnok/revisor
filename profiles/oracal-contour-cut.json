@@ -6,15 +6,37 @@
     "requiredMm": 2
   },
   "colors": {
-    "forbidRgb": true
+    "forbidRgb": true,
+    "maxTotalInkPercent": 280
+  },
+  "pdf": {
+    "requirePdfX": true,
+    "allowedStandards": ["PDF/X-1a", "PDF/X-4"],
+    "requireOutputIntent": true
   },
   "cutContour": {
     "required": true,
     "spotNames": ["CutContour", "KissCut", "ThruCut"],
     "mustBeVector": true,
-    "mustOverprint": true
+    "mustOverprint": true,
+    "mustBeClosed": true
   },
   "whiteInk": {
-    "spotNames": ["White", "White_Ink", "OpaqueWhite", "Белила"]
+    "spotNames": ["White", "White_Ink", "OpaqueWhite", "Belila"],
+    "mustBeSpot": true
+  },
+  "specialFinishes": {
+    "optional": ["White", "UF", "Foil", "Varnish", "Lacquer"]
+  },
+  "lines": {
+    "minWidthMm": 0.2,
+    "flagHairlines": true
+  },
+  "effects": {
+    "warnTransparency": true,
+    "warnLayers": true,
+    "forbidHiddenLayers": true,
+    "warnHiddenObjects": true,
+    "forbidWhiteOverprint": true
   }
 }

@@ -16,12 +16,27 @@ describe('reports', () => {
       colorSpaces: ['DeviceCMYK'],
       spotColors: ['CutContour'],
       rgbObjects: [],
+      cmykInkSamples: [],
+      pdfXStandards: ['PDF/X-4'],
+      outputIntents: [{ objectId: '1 0', subtype: 'GTS_PDFX', outputConditionIdentifier: 'FOGRA39', context: '/OutputIntent' }],
+      vectorBounds: [],
+      placedImages: [],
+      spotUsages: [],
+      hiddenObjects: [],
+      whiteOverprintObjects: [],
+      transparencyObjects: [],
+      optionalContentGroups: [],
+      lineWidthSamples: [],
+      richBlackSamples: [],
       hasRgb: false,
       hasCmyk: true,
       hasDeviceN: false,
-      hasSeparation: false
+      hasSeparation: false,
+      hasTransparency: false,
+      hasOutputIntent: true
     };
     const report = buildReport(analysis, { id: 'p', name: 'Profile' }, [], 'file.pdf');
+    expect(report.printStatus).toBe('OK');
     const html = renderHtmlReport(report, '/jobs/1/preview');
     expect(html).toContain('@media print');
     expect(html).toContain('Preflight отчет');

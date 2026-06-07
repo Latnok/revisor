@@ -8,11 +8,24 @@
   "colors": {
     "forbidRgb": true,
     "maxSpotColors": 8,
+    "maxTotalInkPercent": 280,
     "allowedColorSpaces": ["DeviceCMYK", "Separation", "DeviceN"]
+  },
+  "pdf": {
+    "requirePdfX": true,
+    "allowedStandards": ["PDF/X-1a", "PDF/X-4"],
+    "requireOutputIntent": true
+  },
+  "black": {
+    "warnRichBlack": true,
+    "requireK100": true
   },
   "technicalLayers": {
     "required": ["Dieline"],
     "optional": ["White", "Varnish", "Foil"]
+  },
+  "specialFinishes": {
+    "optional": ["White", "Varnish", "Foil", "UF", "Lacquer"]
   },
   "dieline": {
     "spotNames": ["Dieline", "DieCut", "Cut"],
@@ -27,5 +40,16 @@
   },
   "fonts": {
     "mustBeEmbedded": true
+  },
+  "lines": {
+    "minWidthMm": 0.2,
+    "flagHairlines": true
+  },
+  "effects": {
+    "warnTransparency": true,
+    "warnLayers": true,
+    "forbidHiddenLayers": true,
+    "warnHiddenObjects": true,
+    "forbidWhiteOverprint": true
   }
 }

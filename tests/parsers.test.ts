@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parsePdfInfoOutput } from '../src/preflight/tools/pdfinfo.js';
 import { parsePdfFontsOutput } from '../src/preflight/tools/pdffonts.js';
 import { parsePdfImagesOutput } from '../src/preflight/tools/pdfimages.js';
+import { parsePdfTextBboxOutput } from '../src/preflight/tools/pdftotext.js';
 import { extractQdfSignals } from '../src/preflight/tools/qpdf.js';
 
 describe('PDF tool parsers', () => {
@@ -50,5 +51,62 @@ Helvetica                            Type 1            Standard         no  no  
   it('extracts RGB object ids from QDF objects', () => {
     const signals = extractQdfSignals('12 0 obj << /ColorSpace /DeviceRGB >> endobj');
     expect(signals.rgbObjects).toEqual([{ objectId: '12 0', context: '<< /ColorSpace /DeviceRGB >>' }]);
+  });
+
+  it('extracts CMYK total ink samples from QDF content operators', () => {
+    const signals = extractQdfSignals('7 0 obj stream\n0.9 0.8 0.7 0.5 k\nendstream endobj');
+    expect(signals.cmykInkSamples[0]).toMatchObject({
+      objectId: '7 0',
+      operator: 'k',
+      c: 0.9,
+      m: 0.8,
+      y: 0.7,
+      k: 0.5,
+      totalPercent: 290
+    });
+  });
+
+  it('extracts additional QDF preflight signals', () => {
+    const signals = extractQdfSignals(`
+1 0 obj << /op true >> stream
+0 0 0 0 k
+0 w
+endstream endobj
+2 0 obj << /ca 0.5 /BM /Multiply >> endobj
+3 0 obj << /Type /OCG /Name (Hidden Guides) >> endobj
+4 0 obj << /OCProperties << /D << /OFF [3 0 R] >> >> >> endobj
+5 0 obj stream
+0.4 0.3 0.3 1 k
+endstream endobj
+6 0 obj << /Type /OutputIntent /S /GTS_PDFX /OutputConditionIdentifier (FOGRA39) >> endobj
+7 0 obj stream
+/Separation /CutContour
+/CutContour cs 1 scn true op 0.5 w 0 0 10 10 re h S
+endstream endobj
+8 0 obj stream
+q 100 0 0 80 10 20 cm /Im1 Do
+Q
+endstream endobj
+<pdfxid:GTS_PDFXVersion>PDF/X-4</pdfxid:GTS_PDFXVersion>`);
+
+    expect(signals.whiteOverprintObjects[0]).toMatchObject({ objectId: '1 0' });
+    expect(signals.transparencyObjects[0]).toMatchObject({ objectId: '2 0' });
+    expect(signals.optionalContentGroups[0]).toEqual({ objectId: '3 0', name: 'Hidden Guides', hidden: true });
+    expect(signals.lineWidthSamples[0]).toMatchObject({ objectId: '1 0', widthPt: 0, widthMm: 0 });
+    expect(signals.richBlackSamples[0]).toMatchObject({ objectId: '5 0', k: 1 });
+    expect(signals.outputIntents[0]).toMatchObject({ objectId: '6 0', outputConditionIdentifier: 'FOGRA39' });
+    expect(signals.pdfXStandards).toContain('PDF/X-4');
+    expect(signals.spotUsages[0]).toMatchObject({ objectId: '7 0', name: 'CutContour', hasVectorOps: true, hasClosePath: true });
+    expect(signals.vectorBounds[0]).toMatchObject({ objectId: '7 0', widthMm: 3.53, heightMm: 3.53 });
+    expect(signals.placedImages[0]).toMatchObject({ objectId: '8 0', widthMm: 35.28, heightMm: 28.22 });
+    expect(signals.hasTransparency).toBe(true);
+    expect(signals.hasOutputIntent).toBe(true);
+  });
+
+  it('parses pdftotext bbox words in millimeters', () => {
+    const words = parsePdfTextBboxOutput(`<doc><page width="255.12" height="141.73"><word xMin="1.00" yMin="10.00" xMax="20.00" yMax="18.00">Name</word></page></doc>`);
+    expect(words[0]).toMatchObject({ page: 1, text: 'Name' });
+    expect(words[0].xMinMm).toBeCloseTo(0.35, 1);
+    expect(words[0].pageWidthMm).toBeCloseTo(90, 0);
   });
 });

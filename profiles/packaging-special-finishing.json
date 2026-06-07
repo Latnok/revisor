@@ -1,0 +1,53 @@
+{
+  "id": "packaging-special-finishing",
+  "name": "Packaging / Stickers / Special Finishing",
+  "type": "packaging",
+  "bleed": {
+    "requiredMm": 3
+  },
+  "safeMargin": {
+    "requiredMm": 3
+  },
+  "colors": {
+    "forbidRgb": true,
+    "maxTotalInkPercent": 280,
+    "allowedColorSpaces": ["DeviceCMYK", "DeviceGray", "Separation", "DeviceN"]
+  },
+  "pdf": {
+    "requirePdfX": true,
+    "allowedStandards": ["PDF/X-1a", "PDF/X-4"],
+    "requireOutputIntent": true
+  },
+  "fonts": {
+    "mustBeEmbedded": true
+  },
+  "images": {
+    "minDpi": 250,
+    "recommendedDpi": 300
+  },
+  "cutContour": {
+    "required": true,
+    "spotNames": ["CutContour", "Cut", "KissCut", "ThruCut"],
+    "mustBeVector": true,
+    "mustOverprint": true,
+    "mustBeClosed": true
+  },
+  "whiteInk": {
+    "spotNames": ["White", "White_Ink", "OpaqueWhite", "Belila"],
+    "mustBeSpot": true
+  },
+  "specialFinishes": {
+    "optional": ["White", "UF", "Foil", "Varnish", "Lacquer", "Emboss"]
+  },
+  "lines": {
+    "minWidthMm": 0.2,
+    "flagHairlines": true
+  },
+  "effects": {
+    "warnTransparency": true,
+    "warnLayers": true,
+    "forbidHiddenLayers": true,
+    "warnHiddenObjects": true,
+    "forbidWhiteOverprint": true
+  }
+}

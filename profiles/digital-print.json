@@ -11,9 +11,22 @@
   "bleed": {
     "requiredMm": 3
   },
+  "safeMargin": {
+    "requiredMm": 3
+  },
   "colors": {
     "forbidRgb": true,
+    "maxTotalInkPercent": 300,
     "allowedColorSpaces": ["DeviceCMYK", "DeviceGray", "Separation", "DeviceN"]
+  },
+  "pdf": {
+    "requirePdfX": true,
+    "allowedStandards": ["PDF/X-1a", "PDF/X-4"],
+    "requireOutputIntent": true
+  },
+  "black": {
+    "warnRichBlack": true,
+    "requireK100": true
   },
   "fonts": {
     "mustBeEmbedded": true
@@ -21,5 +34,16 @@
   "images": {
     "minDpi": 250,
     "recommendedDpi": 300
+  },
+  "lines": {
+    "minWidthMm": 0.2,
+    "flagHairlines": true
+  },
+  "effects": {
+    "warnTransparency": true,
+    "warnLayers": true,
+    "forbidHiddenLayers": true,
+    "warnHiddenObjects": true,
+    "forbidWhiteOverprint": true
   }
 }

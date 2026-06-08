@@ -8,6 +8,8 @@ const SESSION_COOKIE = 'prepress_session';
 
 function isPublicRoute(method: string, url: string): boolean {
   if (url === '/healthz' || url === '/login') return true;
+  if (method === 'GET' && /^\/(?:favicon(?:-\d+x\d+)?\.(?:ico|svg|png)|apple-touch-icon(?:-\d+x\d+)?\.png|android-chrome-\d+x\d+\.png|mstile-\d+x\d+\.png|logo-symbol\.svg|safari-pinned-tab\.svg|browserconfig\.xml|og-image\.png|site\.webmanifest|robots\.txt|sitemap\.xml)$/.test(url)) return true;
+  if (method === 'GET' && /^\/assets\/brand-logo\.png$/.test(url)) return true;
   if (method === 'GET' && url === '/') return true;
   if (method === 'POST' && url === '/jobs') return true;
   if (method === 'GET' && /^\/jobs\/[^/]+(?:\/(?:report(?:\.html)?|preview|rgb-objects|pages\/\d+\/preview|images\/\d+))?$/.test(url)) {

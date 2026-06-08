@@ -31,6 +31,13 @@ type ProcessingLogView = {
   updatedAt: Date;
 };
 
+const SITE_DESCRIPTION =
+  'pre-press.pro автоматически проверяет PDF-макеты перед печатью: цвета, шрифты, вылеты, изображения, технические слои и готовность файла к производству.';
+const SITE_URL = 'https://pre-press.pro';
+const SITE_SOCIAL_TITLE = 'pre-press.pro — автоматическая проверка макетов перед печатью';
+const SITE_SOCIAL_IMAGE = `${SITE_URL}/og-image.png`;
+const SITE_SOCIAL_IMAGE_ALT = 'pre-press.pro: автоматическая проверка макетов перед печатью';
+
 function formatBytes(value: number | null): string {
   if (!value) return 'не указано';
   if (value < 1024) return `${value} B`;
@@ -45,24 +52,77 @@ export function layout(title: string, body: string): string {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(title)}</title>
+  <meta name="application-name" content="pre-press.pro">
+  <meta name="description" content="${escapeHtml(SITE_DESCRIPTION)}">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="${SITE_URL}/">
+  <link rel="image_src" href="${SITE_SOCIAL_IMAGE}">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:url" content="${SITE_URL}/">
+  <meta property="og:site_name" content="pre-press.pro">
+  <meta property="og:title" content="${escapeHtml(SITE_SOCIAL_TITLE)}">
+  <meta property="og:description" content="${escapeHtml(SITE_DESCRIPTION)}">
+  <meta property="og:image" content="${SITE_SOCIAL_IMAGE}">
+  <meta property="og:image:secure_url" content="${SITE_SOCIAL_IMAGE}">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="${escapeHtml(SITE_SOCIAL_IMAGE_ALT)}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:domain" content="pre-press.pro">
+  <meta name="twitter:url" content="${SITE_URL}/">
+  <meta name="twitter:title" content="${escapeHtml(SITE_SOCIAL_TITLE)}">
+  <meta name="twitter:description" content="${escapeHtml(SITE_DESCRIPTION)}">
+  <meta name="twitter:image" content="${SITE_SOCIAL_IMAGE}">
+  <meta name="twitter:image:alt" content="${escapeHtml(SITE_SOCIAL_IMAGE_ALT)}">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+  <link rel="icon" type="image/png" sizes="24x24" href="/favicon-24x24.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
+  <link rel="icon" type="image/png" sizes="64x64" href="/favicon-64x64.png">
+  <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png">
+  <link rel="icon" type="image/png" sizes="128x128" href="/favicon-128x128.png">
+  <link rel="icon" type="image/png" sizes="196x196" href="/favicon-196x196.png">
+  <link rel="icon" type="image/png" sizes="228x228" href="/favicon-228x228.png">
+  <link rel="apple-touch-icon" sizes="57x57" href="/apple-touch-icon-57x57.png">
+  <link rel="apple-touch-icon" sizes="60x60" href="/apple-touch-icon-60x60.png">
+  <link rel="apple-touch-icon" sizes="72x72" href="/apple-touch-icon-72x72.png">
+  <link rel="apple-touch-icon" sizes="76x76" href="/apple-touch-icon-76x76.png">
+  <link rel="apple-touch-icon" sizes="114x114" href="/apple-touch-icon-114x114.png">
+  <link rel="apple-touch-icon" sizes="120x120" href="/apple-touch-icon-120x120.png">
+  <link rel="apple-touch-icon" sizes="144x144" href="/apple-touch-icon-144x144.png">
+  <link rel="apple-touch-icon" sizes="152x152" href="/apple-touch-icon-152x152.png">
+  <link rel="apple-touch-icon" sizes="167x167" href="/apple-touch-icon-167x167.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="mask-icon" href="/safari-pinned-tab.svg" color="#4F46E5">
+  <meta name="msapplication-config" content="/browserconfig.xml">
+  <meta name="msapplication-TileColor" content="#4F46E5">
+  <meta name="theme-color" content="#4F46E5">
   <style>
-    :root { --ink:#1d1d1f; --muted:#6e6e73; --line:#d7d7dc; --accent:#007aff; --accent-pressed:#0066d6; --bg:#f5f5f7; --paper:#fff; --soft:#fbfbfd; --ok:#248a3d; --err:#d70015; --shadow:0 12px 32px rgba(0,0,0,.08); }
+    :root { --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --accent:#4f46e5; --accent-pressed:#4338ca; --violet:#8b5cf6; --cyan:#06b6d4; --ok:#10b981; --err:#dc2626; --bg:#071426; --paper:#fff; --soft:#f8fafc; --shadow:0 18px 52px rgba(15,23,42,.12); }
     * { box-sizing:border-box; }
-    body { margin:0; color:var(--ink); background:var(--bg); font:15px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Arial, sans-serif; }
-    header { position:sticky; top:0; z-index:10; background:rgba(251,251,253,.86); color:var(--ink); border-bottom:1px solid rgba(0,0,0,.08); backdrop-filter:saturate(180%) blur(18px); }
-    nav { max-width:1080px; margin:auto; padding:13px 22px; display:flex; justify-content:space-between; align-items:center; gap:16px; }
-    nav strong { font-weight:700; }
-    nav a { color:var(--ink); text-decoration:none; margin-left:10px; padding:6px 9px; border-radius:8px; }
-    nav a:hover { background:#ececf0; }
-    main { max-width:1080px; margin:26px auto; padding:0 22px; }
-    section, .panel { background:var(--paper); border:1px solid rgba(0,0,0,.08); border-radius:8px; padding:22px; margin-bottom:18px; box-shadow:var(--shadow); }
+    body { margin:0; color:var(--ink); background:radial-gradient(circle at 58% 8%, rgba(79,70,229,.34), transparent 34%), radial-gradient(circle at 72% 34%, rgba(16,185,129,.22), transparent 30%), var(--bg); font:15px/1.5 Inter, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Arial, sans-serif; }
+    header { position:sticky; top:0; z-index:10; background:rgba(7,20,38,.78); color:#fff; border-bottom:1px solid rgba(255,255,255,.12); backdrop-filter:saturate(180%) blur(18px); }
+    nav { max-width:1320px; margin:auto; padding:18px 28px; display:flex; justify-content:space-between; align-items:center; gap:18px; }
+    .brand { display:flex; align-items:center; gap:10px; color:#fff; text-decoration:none; font-weight:800; letter-spacing:0; }
+    .brand-mark { width:38px; height:38px; display:grid; place-items:center; }
+    .brand-mark img { width:38px; height:38px; display:block; }
+    .brand-pro { color:var(--ok); }
+    nav a { color:rgba(255,255,255,.82); text-decoration:none; margin-left:10px; padding:7px 10px; border-radius:8px; font-size:14px; font-weight:650; }
+    nav a:hover { background:rgba(255,255,255,.1); color:#fff; }
+    main { max-width:1320px; margin:0 auto; padding:24px 28px 42px; }
+    section, .panel { background:var(--paper); border:1px solid rgba(226,232,240,.9); border-radius:8px; padding:22px; margin-bottom:18px; box-shadow:var(--shadow); }
     h1 { margin:0 0 18px; font-size:28px; line-height:1.15; letter-spacing:0; font-weight:700; }
     h2 { margin:0 0 14px; font-size:18px; letter-spacing:0; font-weight:700; }
     label { display:block; margin:14px 0 6px; font-size:13px; color:var(--muted); font-weight:650; }
     input, select, textarea { width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:8px; background:var(--soft); color:var(--ink); font:inherit; outline:none; }
     input:focus, select:focus, textarea:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(0,122,255,.16); background:#fff; }
     input[type="checkbox"] { width:auto; accent-color:var(--accent); }
-    button, .button { display:inline-flex; align-items:center; justify-content:center; min-height:38px; border:0; border-radius:8px; background:var(--accent); color:#fff; padding:9px 14px; text-decoration:none; cursor:pointer; font:inherit; font-weight:650; }
+    button, .button { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:40px; border:0; border-radius:8px; background:var(--accent); color:#fff; padding:10px 15px; text-decoration:none; cursor:pointer; font:inherit; font-weight:750; box-shadow:0 12px 24px rgba(79,70,229,.22); }
     button:hover, .button:hover { background:var(--accent-pressed); }
     button[disabled] { opacity:.65; cursor:wait; }
     .row { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
@@ -100,9 +160,12 @@ export function layout(title: string, body: string): string {
     .status-pill { display:inline-flex; padding:4px 9px; border:1px solid var(--line); border-radius:999px; background:var(--soft); font-size:13px; font-weight:650; }
     .status-pill.done { color:var(--ok); border-color:#b8e2c1; background:#f0fff4; }
     .status-pill.failed { color:var(--err); border-color:#ffc4ca; background:#fff1f2; }
-    .intro { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(280px,.85fr); gap:22px; align-items:stretch; }
-    .intro h1 { font-size:34px; max-width:760px; }
-    .lead { font-size:17px; color:var(--muted); max-width:760px; margin:0 0 18px; }
+    .intro { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(360px,.95fr); gap:24px; align-items:center; padding:40px 42px 30px; min-height:520px; background:linear-gradient(135deg, rgba(255,255,255,.98), rgba(241,245,249,.98) 55%, rgba(238,242,255,.98)); border-color:rgba(255,255,255,.7); position:relative; overflow:hidden; }
+    .intro::before { content:""; position:absolute; inset:auto -90px -150px auto; width:520px; height:520px; background:radial-gradient(circle, rgba(6,182,212,.2), transparent 64%); pointer-events:none; }
+    .intro h1 { font-size:56px; max-width:760px; margin-bottom:14px; letter-spacing:0; }
+    .lead { font-size:18px; color:#475569; max-width:610px; margin:0 0 18px; }
+    .eyebrow { display:inline-flex; align-items:center; gap:7px; margin-bottom:16px; padding:5px 11px; border-radius:999px; background:#eef2ff; color:var(--accent); font-size:12px; line-height:1; font-weight:800; text-transform:uppercase; letter-spacing:0; }
+    .gradient-text { color:var(--accent); }
     .value-list { display:grid; gap:10px; margin:18px 0 0; padding:0; list-style:none; }
     .value-list li { display:flex; gap:10px; align-items:flex-start; }
     .mark { display:inline-grid; place-items:center; flex:0 0 24px; width:24px; height:24px; border-radius:50%; background:#eaf5ee; color:var(--ok); font-weight:750; }
@@ -124,12 +187,34 @@ export function layout(title: string, body: string): string {
     .workflow-step strong { display:block; margin-bottom:4px; }
     .upload-panel { border-color:rgba(0,122,255,.22); }
     .upload-panel h2 { font-size:22px; }
-    @media (max-width:900px) { .intro, .feature-grid, .workflow { grid-template-columns:1fr; } }
-    @media (max-width:720px) { .row, .steps { grid-template-columns:1fr; } nav { align-items:flex-start; flex-direction:column; } .intro h1 { font-size:28px; } }
+    .hero-actions { display:flex; flex-wrap:wrap; gap:12px; margin:18px 0 14px; }
+    .button.secondary { background:#fff; color:var(--ink); border:1px solid #cbd5e1; box-shadow:none; }
+    .trust-row { display:flex; flex-wrap:wrap; gap:18px; color:#64748b; font-size:13px; font-weight:650; }
+    .trust-row span { display:inline-flex; align-items:center; gap:7px; }
+    .hero-stack { position:relative; display:grid; gap:14px; }
+    .upload-card { background:#fff; border:1px solid rgba(226,232,240,.92); border-radius:8px; padding:22px; box-shadow:0 22px 60px rgba(15,23,42,.14); }
+    .upload-card h2 { font-size:22px; margin-bottom:8px; }
+    .upload-card p { margin:0 0 14px; }
+    .drop-icon, .feature-icon, .workflow-icon { width:42px; height:42px; border-radius:8px; display:grid; place-items:center; color:var(--accent); background:#eef2ff; }
+    .brand-preview { display:flex; align-items:center; min-height:0; padding:0; background:transparent; border:0; border-radius:0; overflow:visible; }
+    .brand-preview img { width:100%; height:300px; display:block; object-fit:contain; filter:saturate(1.08); }
+    .checks-title { margin:30px 0 14px; color:#fff; }
+    .feature-grid { grid-template-columns:repeat(6,1fr); }
+    .feature { padding:18px; min-height:154px; }
+    .feature-icon { margin-bottom:16px; }
+    .workflow-band { background:rgba(2,10,25,.62); color:#fff; border-color:rgba(255,255,255,.14); box-shadow:none; }
+    .workflow-band h2, .workflow-band strong { color:#fff; }
+    .workflow-band .muted { color:#cbd5e1; }
+    .workflow-step { background:transparent; border-color:rgba(255,255,255,.18); color:#fff; }
+    .workflow-step::before { display:none; }
+    .upload-panel { border-color:rgba(79,70,229,.22); }
+    @media (max-width:1100px) { .intro { grid-template-columns:1fr; min-height:auto; padding:32px 24px 26px; } .feature-grid { grid-template-columns:repeat(3,1fr); } .intro h1 { font-size:44px; } .brand-preview img { height:220px; } }
+    @media (max-width:900px) { .workflow { grid-template-columns:1fr 1fr; } }
+    @media (max-width:720px) { main { padding:12px; } .row, .steps, .workflow, .feature-grid { grid-template-columns:1fr; } nav { align-items:flex-start; flex-direction:column; padding:14px 16px; } nav a { margin-left:0; margin-right:6px; } .intro { padding:22px 16px; gap:20px; } .intro h1 { font-size:32px; } .lead { font-size:16px; } .hero-actions .button { width:100%; } .brand-preview, .checks-title, .band, .workflow-band { display:none; } .upload-card { padding:18px; } }
   </style>
 </head>
 <body>
-  <header><nav><strong>Prepress Checker</strong><div><a href="/">Загрузка</a><a href="/profiles">Профили</a><a href="/logs">Логи</a></div></nav></header>
+  <header><nav><a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><img src="/logo-symbol.svg" alt=""></span><span>pre-press<span class="brand-pro">.pro</span></span></a><div><a href="/">Загрузка</a><a href="/profiles">Профили</a><a href="/logs">Логи</a></div></nav></header>
   <main>${body}</main>
 </body>
 </html>`;
@@ -144,62 +229,89 @@ export function uploadPage(profiles: ProfileView[]): string {
     'Проверка PDF для печати',
     `<section class="intro">
       <div>
-        <h1>Prepress Checker снижает риск брака до запуска PDF в печать</h1>
-        <p class="lead">Сервис быстро проверяет макет по профилю типографии и показывает понятный отчет: что критично, где находится проблема и что исправить перед производством.</p>
-        <ul class="value-list">
-          <li><span class="mark">✓</span><span>Ловит типовые ошибки до печатной машины: RGB, невстроенные шрифты, низкий DPI, нехватку bleed, лишние spot colors, проблемы CutContour/Dieline и превышение суммы CMYK для флексо.</span></li>
-          <li><span class="mark">✓</span><span>Дает оператору единый чек-лист вместо ручной проверки в нескольких инструментах.</span></li>
-          <li><span class="mark">✓</span><span>Сохраняет отчет, preview и технические детали, чтобы быстро вернуть макет дизайнеру или клиенту.</span></li>
-        </ul>
+        <span class="eyebrow">AI-preflight</span>
+        <h1>Автоматическая <span class="gradient-text">проверка макетов</span> перед печатью</h1>
+        <p class="lead">Проверяем более 150 параметров макета за секунды. Ошибки, предупреждения и рекомендации собраны в понятный отчет для препресса, менеджера и клиента.</p>
+        <div class="hero-actions">
+          <a class="button" href="#upload">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4-4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Загрузить файл
+          </a>
+          <a class="button secondary" href="/profiles">Настроить профили</a>
+        </div>
+        <div class="trust-row">
+          <span>PDF, AI, PSD, INDD</span>
+          <span>Без установки</span>
+          <span>Конфиденциально</span>
+        </div>
       </div>
-      <aside class="signal-panel" aria-label="Ключевые проверки">
-        <h2>Что проверяется</h2>
-        <p>Профиль задает требования под конкретный тип печати.</p>
-        <div class="signal-row"><span class="signal-label">Цвет</span><span class="signal-value">RGB, CMYK, spot, TAC</span></div>
-        <div class="signal-row"><span class="signal-label">Техслои</span><span class="signal-value">CutContour, Dieline</span></div>
-        <div class="signal-row"><span class="signal-label">Качество</span><span class="signal-value">DPI, fonts, bleed</span></div>
-        <div class="signal-row"><span class="signal-label">Результат</span><span class="signal-value">HTML + JSON отчет</span></div>
-      </aside>
+      <div class="hero-stack">
+        <div class="brand-preview">
+          <img src="/assets/brand-logo.png" alt="pre-press.pro">
+        </div>
+        <section class="upload-card" id="upload">
+          <h2>Загрузить макет</h2>
+          <p class="muted">Выберите PDF и профиль проверки. Результат появится только после анализа файла.</p>
+          <form id="upload-form" action="/jobs" method="post" enctype="multipart/form-data">
+            <label for="file">PDF-файл</label>
+            <input id="file" name="file" type="file" accept="application/pdf,.pdf" required>
+            <label for="profileId">Профиль типографии</label>
+            <select id="profileId" name="profileId" required>${options}</select>
+            <p><button id="upload-button" type="submit">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4-4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Запустить проверку
+            </button></p>
+          </form>
+        </section>
+      </div>
     </section>
 
+    <h2 class="checks-title">Что мы проверяем</h2>
     <section class="band">
       <div class="feature-grid">
         <article class="feature">
-          <strong>Для менеджера</strong>
-          <p>Быстро понять, можно ли отдавать файл в работу или нужно вернуть его на правку.</p>
+          <span class="feature-icon" aria-hidden="true">C</span>
+          <strong>Цвет и профиль</strong>
+          <p>CMYK, RGB, Pantone, профили ICC.</p>
         </article>
         <article class="feature">
-          <strong>Для препресса</strong>
-          <p>Собрать повторяемую проверку под цифровую печать, флексо, этикетки, упаковку и резку.</p>
+          <span class="feature-icon" aria-hidden="true">Aa</span>
+          <strong>Текст и шрифты</strong>
+          <p>Шрифты, кегли, выворотка, оверпринт.</p>
         </article>
         <article class="feature">
-          <strong>Для производства</strong>
-          <p>Снизить простои, перепечатки и спорные ситуации из-за некорректного PDF.</p>
+          <span class="feature-icon" aria-hidden="true">□</span>
+          <strong>Вылеты и поля</strong>
+          <p>Bleed, trim, safe zone, размер макета.</p>
+        </article>
+        <article class="feature">
+          <span class="feature-icon" aria-hidden="true">▧</span>
+          <strong>Изображения</strong>
+          <p>Разрешение, цветовые модели, сжатие.</p>
+        </article>
+        <article class="feature">
+          <span class="feature-icon" aria-hidden="true">≡</span>
+          <strong>Технические параметры</strong>
+          <p>Линии, штрихкоды, переменные данные.</p>
+        </article>
+        <article class="feature">
+          <span class="feature-icon" aria-hidden="true">✓</span>
+          <strong>Финальная проверка</strong>
+          <p>Все параметры для безупречной печати.</p>
         </article>
       </div>
     </section>
 
-    <section>
+    <section class="workflow-band">
       <h2>Как проходит проверка</h2>
       <div class="workflow">
-        <div class="workflow-step"><strong>Загрузка</strong><span class="muted">Выберите PDF и профиль требований.</span></div>
-        <div class="workflow-step"><strong>Анализ</strong><span class="muted">Worker запускает PDF-инструменты и собирает сигналы.</span></div>
-        <div class="workflow-step"><strong>Отчет</strong><span class="muted">Сервис показывает ошибки, preview и технические детали.</span></div>
-        <div class="workflow-step"><strong>Решение</strong><span class="muted">Файл можно принять или вернуть с понятным списком правок.</span></div>
+        <div class="workflow-step"><span class="workflow-icon" aria-hidden="true">1</span><strong>Загрузите файл</strong><span class="muted">Просто перетащите файл или выберите на компьютере.</span></div>
+        <div class="workflow-step"><span class="workflow-icon" aria-hidden="true">2</span><strong>AI проверит макет</strong><span class="muted">Система анализирует более 150 параметров.</span></div>
+        <div class="workflow-step"><span class="workflow-icon" aria-hidden="true">3</span><strong>Получите результат</strong><span class="muted">Ошибки, предупреждения и рекомендации.</span></div>
+        <div class="workflow-step"><span class="workflow-icon" aria-hidden="true">4</span><strong>Скачайте отчет</strong><span class="muted">Отчет в HTML/JSON с описанием и примерами.</span></div>
       </div>
     </section>
 
-    <section class="upload-panel" id="upload">
-      <h2>Загрузить PDF на проверку</h2>
-      <p class="muted">Выберите профиль, который ближе всего к реальному производственному процессу. Для флексо используйте профиль с ограничением spot colors и суммы CMYK.</p>
-      <form id="upload-form" action="/jobs" method="post" enctype="multipart/form-data">
-        <label for="file">PDF-файл</label>
-        <input id="file" name="file" type="file" accept="application/pdf,.pdf" required>
-        <label for="profileId">Профиль типографии</label>
-        <select id="profileId" name="profileId" required>${options}</select>
-        <p><button id="upload-button" type="submit">Запустить проверку</button></p>
-      </form>
-    </section>
     <script>
       const form = document.getElementById('upload-form');
       const button = document.getElementById('upload-button');

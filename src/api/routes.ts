@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { text as streamText } from 'node:stream/consumers';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -150,8 +151,46 @@ function requestUserAgent(request: FastifyRequest): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
+function isPublicAsset(filename: string): boolean {
+  return /^(?:favicon(?:-\d+x\d+)?\.(?:ico|svg|png)|apple-touch-icon(?:-\d+x\d+)?\.png|android-chrome-\d+x\d+\.png|mstile-\d+x\d+\.png|logo-symbol\.svg|safari-pinned-tab\.svg|browserconfig\.xml|og-image\.png|site\.webmanifest|robots\.txt|sitemap\.xml)$/.test(filename);
+}
+
+function contentTypeForAsset(filename: string): string {
+  if (filename.endsWith('.ico')) return 'image/x-icon';
+  if (filename.endsWith('.svg')) return 'image/svg+xml';
+  if (filename.endsWith('.png')) return 'image/png';
+  if (filename.endsWith('.webmanifest')) return 'application/manifest+json';
+  if (filename.endsWith('.xml')) return 'application/xml; charset=utf-8';
+  return 'text/plain; charset=utf-8';
+}
+
+function publicAssets(): Record<string, string> {
+  const publicDir = path.resolve(process.cwd(), 'public');
+  if (!fs.existsSync(publicDir)) return {};
+  return Object.fromEntries(
+    fs
+      .readdirSync(publicDir)
+      .filter(isPublicAsset)
+      .map((filename) => [`/${filename}`, contentTypeForAsset(filename)])
+  );
+}
+
 export async function registerRoutes(app: FastifyInstance): Promise<void> {
   app.get('/healthz', async () => ({ ok: true }));
+
+  for (const [url, contentType] of Object.entries(publicAssets())) {
+    app.get(url, async (_request, reply) => {
+      const assetPath = path.resolve(process.cwd(), 'public', url.slice(1));
+      if (!fs.existsSync(assetPath)) throw app.httpErrors.notFound('Asset not found');
+      return reply.type(contentType).send(fs.createReadStream(assetPath));
+    });
+  }
+
+  app.get('/assets/brand-logo.png', async (_request, reply) => {
+    const logoPath = path.resolve(process.cwd(), 'public', 'brand-logo.png');
+    if (!fs.existsSync(logoPath)) throw app.httpErrors.notFound('Brand logo not found');
+    return reply.type('image/png').send(fs.createReadStream(logoPath));
+  });
 
   app.get('/', async (_request, reply) => {
     reply.type('text/html; charset=utf-8');

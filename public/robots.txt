@@ -1,9 +1,0 @@
-User-agent: *
-Allow: /
-Disallow: /logs
-Disallow: /profiles
-Disallow: /jobs
-Disallow: /r
-
-Host: pre-press.pro
-Sitemap: https://pre-press.pro/sitemap.xml

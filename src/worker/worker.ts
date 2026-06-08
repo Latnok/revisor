@@ -12,6 +12,7 @@ import { extractPdfImages } from '../preflight/tools/extractImages.js';
 import { imageExtractDir, previewPath } from '../storage/localStorage.js';
 import { seedBuiltinProfiles } from '../profiles/seedProfiles.js';
 import { config } from '../config.js';
+import { sanitizePostgresJson, sanitizePostgresText } from '../dbSanitize.js';
 
 await seedBuiltinProfiles();
 
@@ -36,6 +37,7 @@ const worker = new Worker<PreflightJobData>(
         ...(await checkSafeMargin(dbJob.originalPath, analysis, profile))
       ];
       const report = buildReport(analysis, profile, issues, dbJob.originalName ?? undefined);
+      const sanitizedReport = sanitizePostgresJson(report);
 
       const shareToken = dbJob.shareToken ?? createShareToken();
       await prisma.job.update({
@@ -43,7 +45,7 @@ const worker = new Worker<PreflightJobData>(
         data: {
           status: 'done',
           previewPath: outputPreviewPath,
-          report: report as never,
+          report: sanitizedReport as never,
           shareToken,
           reportExpiresAt: reportExpiresAt()
         }
@@ -53,7 +55,7 @@ const worker = new Worker<PreflightJobData>(
         data: { status: 'ok', link: `/r/${shareToken}`, error: null }
       });
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : String(error);
+      const errorMessage = sanitizePostgresText(error instanceof Error ? error.message : String(error));
       await prisma.job.update({
         where: { id: dbJob.id },
         data: { status: 'failed', error: errorMessage }

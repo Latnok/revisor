@@ -47,7 +47,7 @@ const worker = new Worker<PreflightJobData>(
           previewPath: outputPreviewPath,
           report: sanitizedReport as never,
           shareToken,
-          reportExpiresAt: reportExpiresAt()
+          reportExpiresAt: reportExpiresAt(dbJob.reportRetentionDays)
         }
       });
       await prisma.processingLog.updateMany({

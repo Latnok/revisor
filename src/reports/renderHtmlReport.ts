@@ -25,6 +25,7 @@ export type HtmlReportOptions = {
   previewUrl?: string;
   shareUrl?: string;
   expiresAt?: Date | string | null;
+  retentionDays?: number;
   issueStatuses?: Record<string, IssueWorkflowStatus>;
   issueStatusEndpoint?: string;
 };
@@ -380,12 +381,14 @@ function renderSpotTechnicalSection(report: PreflightReport): string {
     <div class="chips">${spots.map((value) => `<span class="chip">${escapeHtml(value)}</span>`).join('')}</div>`;
 }
 
-function renderShareBox(options: HtmlReportOptions): string {
+function renderShareBoxWithRetention(options: HtmlReportOptions): string {
   if (!options.shareUrl) return '';
   const expiresAt = options.expiresAt ? new Date(options.expiresAt).toLocaleString('ru-RU') : undefined;
+  const retentionDays = options.retentionDays && Number.isFinite(options.retentionDays) ? Math.min(7, Math.max(1, Math.round(options.retentionDays))) : undefined;
+  const retentionText = retentionDays === 1 ? '1 сутки' : retentionDays ? `${retentionDays} суток` : 'выбранный срок';
   return `<section class="share-box">
     <strong>Ссылка на отчет</strong>
-    <p class="muted">Этой ссылкой можно поделиться без логина. Отчет хранится 3 суток${expiresAt ? `, до ${escapeHtml(expiresAt)}` : ''}.</p>
+    <p class="muted">Этой ссылкой можно поделиться без логина. Отчет хранится ${escapeHtml(retentionText)}${expiresAt ? `, до ${escapeHtml(expiresAt)}` : ''}.</p>
     <code>${escapeHtml(options.shareUrl)}</code>
   </section>`;
 }
@@ -517,7 +520,7 @@ export function renderHtmlReport(report: PreflightReport, optionsOrPreviewUrl?: 
       <div class="metric"><strong>${report.summary.infos}</strong>Информация</div>
     </section>
 
-    ${renderShareBox(options)}
+    ${renderShareBoxWithRetention(options)}
 
     ${renderPreview(previewUrl)}
     ${renderPageBreakdown(report, displayIssues, previewUrl)}

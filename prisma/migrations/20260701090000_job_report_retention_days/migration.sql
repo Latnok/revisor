@@ -1,0 +1,1 @@
+ALTER TABLE "Job" ADD COLUMN "reportRetentionDays" INTEGER NOT NULL DEFAULT 3;

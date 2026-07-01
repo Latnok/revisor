@@ -17,6 +17,7 @@ model Job {
   report       Json?
   shareToken   String?  @unique
   reportExpiresAt DateTime?
+  reportRetentionDays Int @default(3)
   error        String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt

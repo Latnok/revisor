@@ -257,6 +257,17 @@ export function uploadPage(profiles: ProfileView[]): string {
             <input id="file" name="file" type="file" accept="application/pdf,.pdf" required>
             <label for="profileId">Профиль типографии</label>
             <select id="profileId" name="profileId" required>${options}</select>
+            <label for="reportRetentionDays">Срок доступа к отчету</label>
+            <select id="reportRetentionDays" name="reportRetentionDays" required>
+              <option value="1">1 сутки</option>
+              <option value="2">2 суток</option>
+              <option value="3" selected>3 суток</option>
+              <option value="4">4 суток</option>
+              <option value="5">5 суток</option>
+              <option value="6">6 суток</option>
+              <option value="7">7 суток</option>
+            </select>
+            <p class="hint">Уникальная ссылка на отчет будет работать только выбранный срок.</p>
             <p><button id="upload-button" type="submit">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4-4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
               Запустить проверку

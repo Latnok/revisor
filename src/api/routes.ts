@@ -10,7 +10,7 @@ import { buildProfileFromForm } from '../profiles/profileForm.js';
 import { createPrintProfile, listProfiles } from '../profiles/loadProfile.js';
 import { jobCreatedPage, jobStatusPage, newProfilePage, processingLogsPage, profilePage, profilesPage, uploadPage } from './html.js';
 import { config } from '../config.js';
-import { createShareToken, reportExpiresAt } from '../reports/shareLinks.js';
+import { clampReportRetentionDays, createShareToken, reportExpiresAt } from '../reports/shareLinks.js';
 import { extractPdfImages } from '../preflight/tools/extractImages.js';
 import { generatePagePreview } from '../preflight/tools/preview.js';
 import { readPdfImages } from '../preflight/tools/pdfimages.js';
@@ -112,15 +112,15 @@ function publicOrigin(request: { protocol: string; headers: { host?: string } })
   return `${request.protocol}://${request.headers.host ?? `127.0.0.1:${config.port}`}`;
 }
 
-async function ensureShareableJob(job: { id: string; shareToken: string | null; reportExpiresAt: Date | null }) {
+async function ensureShareableJob(job: { id: string; shareToken: string | null; reportExpiresAt: Date | null; reportRetentionDays: number }) {
   if (job.shareToken && job.reportExpiresAt) return job;
   return prisma.job.update({
     where: { id: job.id },
     data: {
       shareToken: job.shareToken ?? createShareToken(),
-      reportExpiresAt: job.reportExpiresAt ?? reportExpiresAt()
+      reportExpiresAt: job.reportExpiresAt ?? reportExpiresAt(job.reportRetentionDays)
     },
-    select: { id: true, shareToken: true, reportExpiresAt: true }
+    select: { id: true, shareToken: true, reportExpiresAt: true, reportRetentionDays: true }
   });
 }
 
@@ -214,11 +214,15 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     let originalPath: string | undefined;
     let originalName: string | undefined;
     let fileSizeBytes: number | undefined;
+    let reportRetentionDays = clampReportRetentionDays(config.reportRetentionDays);
     let jobCreated = false;
 
     try {
       for await (const part of parts) {
         if (part.type === 'field' && part.fieldname === 'profileId') profileId = String(part.value);
+        if (part.type === 'field' && part.fieldname === 'reportRetentionDays') {
+          reportRetentionDays = clampReportRetentionDays(part.value);
+        }
         if (part.type === 'file' && part.fieldname === 'file') {
           if (!part.filename.toLowerCase().endsWith('.pdf')) throw app.httpErrors.badRequest('Only PDF files are supported');
           originalName = part.filename;
@@ -232,7 +236,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       if (!profile) throw app.httpErrors.badRequest('Unknown profileId');
 
       const job = await prisma.job.create({
-        data: { id: jobId, status: 'queued', profileId, originalPath, originalName }
+        data: { id: jobId, status: 'queued', profileId, originalPath, originalName, reportRetentionDays }
       });
       await prisma.processingLog.create({
         data: {
@@ -253,7 +257,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
         reply.type('text/html; charset=utf-8');
         return jobCreatedPage(job.id);
       }
-      return { jobId: job.id, status: 'queued' };
+      return { jobId: job.id, status: 'queued', reportRetentionDays };
     } catch (error) {
       if (originalPath && !jobCreated) await fs.promises.rm(jobDir(jobId), { recursive: true, force: true });
       if (error instanceof InvalidPdfError) throw app.httpErrors.badRequest(error.message);
@@ -311,6 +315,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       previewUrl: job.previewPath ? `/r/${token}/preview` : undefined,
       shareUrl: `${publicOrigin(request)}/r/${token}`,
       expiresAt: job.reportExpiresAt,
+      retentionDays: job.reportRetentionDays,
       issueStatuses: await issueStatusMap(job.id),
       issueStatusEndpoint: `/r/${token}/issues/status`
     });

@@ -35,7 +35,9 @@ REPORT_RETENTION_DAYS=3
 CLEANUP_INTERVAL_MS=86400000
 ```
 
-When a report is generated, the worker creates a public `/r/<token>` link. The link can be shared without login and stays available for `REPORT_RETENTION_DAYS` days. Report issues have workflow statuses stored in the database: `надо сделать`, `в процессе`, `сделано`, `требуется помощь`.
+When a report is generated, the worker creates a public `/r/<token>` link. The link can be shared without login and stays available for the selected upload retention period. Report issues have workflow statuses stored in the database: `надо сделать`, `в процессе`, `сделано`, `требуется помощь`.
+
+Report links use a per-upload retention value from 1 to 7 days. `REPORT_RETENTION_DAYS` is the default when the upload form or API request does not send `reportRetentionDays`.
 
 Run cleanup once manually with:
 

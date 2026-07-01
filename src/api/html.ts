@@ -195,6 +195,12 @@ export function layout(title: string, body: string): string {
     .upload-card { background:#fff; border:1px solid rgba(226,232,240,.92); border-radius:8px; padding:22px; box-shadow:0 22px 60px rgba(15,23,42,.14); }
     .upload-card h2 { font-size:22px; margin-bottom:8px; }
     .upload-card p { margin:0 0 14px; }
+    .retention-control { display:grid; gap:8px; margin-top:14px; }
+    .retention-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .retention-head label { margin:0; }
+    .retention-value { display:inline-flex; align-items:center; min-height:28px; padding:4px 9px; border:1px solid #c7d2fe; border-radius:999px; background:#eef2ff; color:var(--accent); font-size:13px; font-weight:800; white-space:nowrap; }
+    .retention-range { width:100%; padding:0; border:0; background:transparent; accent-color:var(--accent); }
+    .retention-scale { display:flex; justify-content:space-between; color:var(--muted); font-size:12px; font-weight:650; }
     .drop-icon, .feature-icon, .workflow-icon { width:42px; height:42px; border-radius:8px; display:grid; place-items:center; color:var(--accent); background:#eef2ff; }
     .brand-preview { display:flex; align-items:center; min-height:0; padding:0; background:transparent; border:0; border-radius:0; overflow:visible; }
     .brand-preview img { width:100%; height:300px; display:block; object-fit:contain; filter:saturate(1.08); }
@@ -257,16 +263,14 @@ export function uploadPage(profiles: ProfileView[]): string {
             <input id="file" name="file" type="file" accept="application/pdf,.pdf" required>
             <label for="profileId">Профиль типографии</label>
             <select id="profileId" name="profileId" required>${options}</select>
-            <label for="reportRetentionDays">Срок доступа к отчету</label>
-            <select id="reportRetentionDays" name="reportRetentionDays" required>
-              <option value="1">1 сутки</option>
-              <option value="2">2 суток</option>
-              <option value="3" selected>3 суток</option>
-              <option value="4">4 суток</option>
-              <option value="5">5 суток</option>
-              <option value="6">6 суток</option>
-              <option value="7">7 суток</option>
-            </select>
+            <div class="retention-control">
+              <div class="retention-head">
+                <label for="reportRetentionDays">&#1057;&#1088;&#1086;&#1082; &#1076;&#1086;&#1089;&#1090;&#1091;&#1087;&#1072; &#1082; &#1086;&#1090;&#1095;&#1077;&#1090;&#1091;</label>
+                <span class="retention-value" id="reportRetentionDaysValue">3 &#1089;&#1091;&#1090;&#1086;&#1082;</span>
+              </div>
+              <input class="retention-range" id="reportRetentionDays" name="reportRetentionDays" type="range" min="1" max="7" step="1" value="3" required>
+              <div class="retention-scale" aria-hidden="true"><span>1</span><span>3</span><span>5</span><span>7 &#1076;&#1085;&#1077;&#1081;</span></div>
+            </div>
             <p class="hint">Уникальная ссылка на отчет будет работать только выбранный срок.</p>
             <p><button id="upload-button" type="submit">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4-4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -326,6 +330,16 @@ export function uploadPage(profiles: ProfileView[]): string {
     <script>
       const form = document.getElementById('upload-form');
       const button = document.getElementById('upload-button');
+      const retentionInput = document.getElementById('reportRetentionDays');
+      const retentionValue = document.getElementById('reportRetentionDaysValue');
+      function retentionLabel(value) {
+        return Number(value) === 1 ? '1 \u0441\u0443\u0442\u043A\u0438' : value + ' \u0441\u0443\u0442\u043E\u043A';
+      }
+      function updateRetentionLabel() {
+        if (retentionInput && retentionValue) retentionValue.textContent = retentionLabel(retentionInput.value);
+      }
+      retentionInput?.addEventListener('input', updateRetentionLabel);
+      updateRetentionLabel();
       form?.addEventListener('submit', () => {
         if (button) {
           button.disabled = true;

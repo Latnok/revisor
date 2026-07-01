@@ -389,7 +389,10 @@ function renderShareBoxWithRetention(options: HtmlReportOptions): string {
   return `<section class="share-box">
     <strong>Ссылка на отчет</strong>
     <p class="muted">Этой ссылкой можно поделиться без логина. Отчет хранится ${escapeHtml(retentionText)}${expiresAt ? `, до ${escapeHtml(expiresAt)}` : ''}.</p>
-    <code>${escapeHtml(options.shareUrl)}</code>
+    <div class="share-link-row">
+      <code data-share-url>${escapeHtml(options.shareUrl)}</code>
+      <button type="button" class="share-copy-button" data-share-copy data-share-url-value="${escapeHtml(options.shareUrl)}">Скопировать ссылку</button>
+    </div>
   </section>`;
 }
 
@@ -466,7 +469,11 @@ export function renderHtmlReport(report: PreflightReport, optionsOrPreviewUrl?: 
     .issue-head { display:flex; justify-content:space-between; gap:12px; }
     .issue-head span, .hint, .muted { color:var(--muted); }
     .share-box { border:1px solid var(--line); border-radius:8px; background:#f8fafc; padding:14px; margin:18px 0; }
-    .share-box code { display:block; overflow:auto; white-space:nowrap; padding:9px; margin-top:8px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+    .share-link-row { display:grid; grid-template-columns:1fr auto; gap:8px; align-items:center; margin-top:8px; }
+    .share-box code { display:block; min-width:0; overflow:auto; white-space:nowrap; padding:9px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+    .share-copy-button { min-height:38px; border:1px solid var(--accent); border-radius:8px; background:var(--accent); color:#fff; padding:8px 12px; font:inherit; font-weight:700; cursor:pointer; }
+    .share-copy-button:hover { filter:brightness(.96); }
+    .share-copy-button.copied { background:var(--ok); border-color:var(--ok); }
     .issue.workflow-todo { background:#fffaf0; }
     .issue.workflow-in_progress { background:#eef5ff; }
     .issue.workflow-done { background:#f0fff4; opacity:.82; }
@@ -492,7 +499,7 @@ export function renderHtmlReport(report: PreflightReport, optionsOrPreviewUrl?: 
     th { background:#f5f5f7; color:var(--muted); font-size:13px; font-weight:650; }
     .chips { display:flex; flex-wrap:wrap; gap:6px; }
     .chip { border:1px solid var(--line); border-radius:999px; padding:4px 8px; background:var(--soft); }
-    @media (max-width:720px) { .page { width:auto; margin:0; padding:18px; } .page-grid, .image-grid, .image-card, .rgb-page-grid, .rgb-grid, .rgb-card { grid-template-columns:1fr; } .thumb { width:100%; } }
+    @media (max-width:720px) { .page { width:auto; margin:0; padding:18px; } .page-grid, .image-grid, .image-card, .rgb-page-grid, .rgb-grid, .rgb-card, .share-link-row { grid-template-columns:1fr; } .thumb { width:100%; } }
     @media print {
       body { background:#fff; }
       .page { width:auto; min-height:auto; margin:0; padding:12mm; box-shadow:none; }
@@ -532,6 +539,39 @@ export function renderHtmlReport(report: PreflightReport, optionsOrPreviewUrl?: 
     ${displayIssues.length === 0 ? '<p class="muted">Замечаний нет.</p>' : ''}
   </main>
   <script>
+    async function copyReportLink(button) {
+      const value = button.dataset.shareUrlValue || document.querySelector('[data-share-url]')?.textContent || window.location.href;
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(value);
+        } else {
+          const input = document.createElement('textarea');
+          input.value = value;
+          input.setAttribute('readonly', '');
+          input.style.position = 'fixed';
+          input.style.left = '-9999px';
+          document.body.appendChild(input);
+          input.select();
+          document.execCommand('copy');
+          input.remove();
+        }
+        const previous = button.textContent;
+        button.textContent = 'Скопировано';
+        button.classList.add('copied');
+        window.setTimeout(() => {
+          button.textContent = previous || 'Скопировать ссылку';
+          button.classList.remove('copied');
+        }, 1800);
+      } catch {
+        button.textContent = 'Не удалось скопировать';
+        window.setTimeout(() => { button.textContent = 'Скопировать ссылку'; }, 1800);
+      }
+    }
+
+    document.querySelectorAll('[data-share-copy]').forEach((button) => {
+      button.addEventListener('click', () => copyReportLink(button));
+    });
+
     const workflowClasses = ['workflow-todo', 'workflow-in_progress', 'workflow-done', 'workflow-needs_help'];
     document.querySelectorAll('[data-issue-status-control]').forEach((control) => {
       const endpoint = control.dataset.endpoint;

@@ -126,6 +126,35 @@ function profileUiSummary(profile: ProfileView): ProfileUiSummary {
     checks: [...new Set(checks)]
   };
 }
+
+function profileValueLabel(key: string): string {
+  const labels: Record<string, string> = {
+    format: '\u0424\u043e\u0440\u043c\u0430\u0442',
+    bleed: 'Bleed',
+    safe: '\u041e\u0442\u0441\u0442\u0443\u043f',
+    dpi: 'DPI',
+    color: '\u0426\u0432\u0435\u0442',
+    tac: 'TAC',
+    spots: 'Spot colors',
+    pdfx: 'PDF/X'
+  };
+  return labels[key] ?? key;
+}
+
+function profileCheckLabel(key: string): string {
+  const labels: Record<string, string> = {
+    fonts: '\u0428\u0440\u0438\u0444\u0442\u044b',
+    rgb: 'RGB',
+    bleed: 'Bleed',
+    safe: '\u041e\u0442\u0441\u0442\u0443\u043f',
+    images: 'DPI',
+    tac: 'TAC',
+    spots: 'Spot colors',
+    cut: 'CutContour',
+    dieline: 'Dieline'
+  };
+  return labels[key] ?? key;
+}
 export function layout(title: string, body: string): string {
   return `<!doctype html>
 <html lang="ru">
@@ -327,6 +356,16 @@ export function layout(title: string, body: string): string {
     .profile-actions { display:flex; flex-wrap:wrap; gap:6px; }
     .profile-actions .button { min-height:34px; padding:7px 10px; font-size:13px; box-shadow:none; }
     .profile-actions .secondary { background:#fff; color:var(--ink); border:1px solid var(--line); }
+    .profile-detail-head { display:flex; justify-content:space-between; gap:16px; align-items:flex-start; margin-bottom:16px; }
+    .profile-detail-meta { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 0; }
+    .profile-detail-meta span { display:inline-flex; padding:5px 9px; border:1px solid var(--line); border-radius:999px; background:var(--soft); color:var(--muted); font-size:12px; font-weight:750; }
+    .profile-detail-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:16px 0; }
+    .profile-detail-card { border:1px solid var(--line); border-radius:8px; padding:14px; background:var(--soft); }
+    .profile-detail-card h2 { margin-bottom:10px; }
+    .profile-detail-values { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
+    .profile-detail-values .summary-item { background:#fff; }
+    .profile-check-list { display:flex; flex-wrap:wrap; gap:8px; margin:0; padding:0; list-style:none; }
+    .profile-check-list li { padding:6px 9px; border:1px solid var(--line); border-radius:999px; background:#fff; font-size:13px; font-weight:750; }
     .table-empty[hidden] { display:none; }
     .drop-icon, .feature-icon, .workflow-icon { width:42px; height:42px; border-radius:8px; display:grid; place-items:center; color:var(--accent); background:#eef2ff; }
     .brand-preview { display:flex; align-items:center; min-height:0; padding:0; background:transparent; border:0; border-radius:0; overflow:visible; }
@@ -343,7 +382,7 @@ export function layout(title: string, body: string): string {
     .upload-panel { border-color:rgba(79,70,229,.22); }
     @media (max-width:1100px) { .intro { grid-template-columns:1fr; min-height:auto; padding:32px 24px 26px; } .feature-grid { grid-template-columns:repeat(3,1fr); } .intro h1 { font-size:44px; } .brand-preview img { height:220px; } .profile-guide-grid { grid-template-columns:1fr 1fr; } .profile-presets { grid-template-columns:1fr 1fr; } }
     @media (max-width:900px) { .workflow { grid-template-columns:1fr 1fr; } }
-    @media (max-width:720px) { main { padding:12px; } .row, .steps, .workflow, .feature-grid, .profile-summary-grid, .profile-guide-grid, .profile-list-toolbar, .profile-presets { grid-template-columns:1fr; } nav { align-items:flex-start; flex-direction:column; padding:14px 16px; } nav a { margin-left:0; margin-right:6px; } .intro { padding:22px 16px; gap:20px; } .intro h1 { font-size:32px; } .lead { font-size:16px; } .hero-actions .button { width:100%; } .brand-preview, .checks-title, .band, .workflow-band { display:none; } .upload-card { padding:18px; } }
+    @media (max-width:720px) { main { padding:12px; } .row, .steps, .workflow, .feature-grid, .profile-summary-grid, .profile-guide-grid, .profile-list-toolbar, .profile-presets, .profile-detail-grid, .profile-detail-values { grid-template-columns:1fr; } .profile-detail-head { display:block; } nav { align-items:flex-start; flex-direction:column; padding:14px 16px; } nav a { margin-left:0; margin-right:6px; } .intro { padding:22px 16px; gap:20px; } .intro h1 { font-size:32px; } .lead { font-size:16px; } .hero-actions .button { width:100%; } .brand-preview, .checks-title, .band, .workflow-band { display:none; } .upload-card { padding:18px; } }
   </style>
 </head>
 <body>
@@ -545,8 +584,8 @@ export function profilesPage(profiles: ProfileView[]): string {
       const summary = profileUiSummary(profile);
       const kind = profile.isBuiltin ? 'builtin' : 'custom';
       const searchText = [profile.name, profile.description ?? '', summary.type, ...summary.values.map((item) => `${item.key} ${item.value}`), ...summary.checks].join(' ').toLowerCase();
-      const values = summary.values.slice(0, 6).map((item) => `<span>${escapeHtml(item.key)}: ${escapeHtml(item.value)}</span>`).join('');
-      const checks = summary.checks.slice(0, 6).map((item) => `<span>${escapeHtml(item)}</span>`).join('');
+      const values = summary.values.slice(0, 6).map((item) => `<span>${escapeHtml(profileValueLabel(item.key))}: ${escapeHtml(item.value)}</span>`).join('');
+      const checks = summary.checks.slice(0, 6).map((item) => `<span>${escapeHtml(profileCheckLabel(item))}</span>`).join('');
       return `<tr data-profile-row data-profile-kind="${escapeHtml(kind)}" data-profile-search="${escapeHtml(searchText)}">
         <td>
           <a href="/profiles/${escapeHtml(profile.id)}"><strong>${escapeHtml(profile.name)}</strong></a>
@@ -894,14 +933,58 @@ export function newProfilePage(error?: string): string {
 }
 
 export function profilePage(profile: ProfileView): string {
+  const summary = profileUiSummary(profile);
+  const values = summary.values
+    .map((item) => `<div class="summary-item"><span>${escapeHtml(profileValueLabel(item.key))}</span><strong>${escapeHtml(item.value)}</strong></div>`)
+    .join('');
+  const checks = summary.checks.map((item) => `<li>${escapeHtml(profileCheckLabel(item))}</li>`).join('');
+  const config = asRecord(profile.config);
+  const technicalNotes = [
+    config.pdf ? 'PDF/X / output intent' : undefined,
+    config.black ? '\u0427\u0435\u0440\u043d\u044b\u0439 \u0446\u0432\u0435\u0442' : undefined,
+    config.effects ? '\u042d\u0444\u0444\u0435\u043a\u0442\u044b \u0438 \u0441\u043b\u043e\u0438' : undefined,
+    config.lines ? '\u0422\u043e\u043b\u0449\u0438\u043d\u0430 \u043b\u0438\u043d\u0438\u0439' : undefined,
+    config.whiteInk ? '\u0411\u0435\u043b\u0438\u043b\u0430' : undefined,
+    config.specialFinishes ? '\u0421\u043f\u0435\u0446\u043e\u0442\u0434\u0435\u043b\u043a\u0430' : undefined
+  ].filter(Boolean);
+
   return layout(
     profile.name,
     `<section>
-      <h1>${escapeHtml(profile.name)}</h1>
-      <p class="muted">${profile.isBuiltin ? 'Базовый профиль' : 'Пользовательский профиль'}</p>
-      <p>${escapeHtml(profile.description ?? '')}</p>
-      <p><a class="button" href="/profiles/${escapeHtml(profile.id)}/json">Скачать JSON</a></p>
-      <h2>Конфигурация</h2>
+      <div class="profile-detail-head">
+        <div>
+          <h1>${escapeHtml(profile.name)}</h1>
+          <p class="muted">${profile.isBuiltin ? '&#1057;&#1090;&#1072;&#1085;&#1076;&#1072;&#1088;&#1090;&#1085;&#1099;&#1081; &#1087;&#1088;&#1086;&#1092;&#1080;&#1083;&#1100;' : '&#1055;&#1086;&#1083;&#1100;&#1079;&#1086;&#1074;&#1072;&#1090;&#1077;&#1083;&#1100;&#1089;&#1082;&#1080;&#1081; &#1087;&#1088;&#1086;&#1092;&#1080;&#1083;&#1100;'}</p>
+          <p>${escapeHtml(profile.description ?? summary.description ?? '')}</p>
+          <div class="profile-detail-meta">
+            <span>${escapeHtml(summary.type)}</span>
+            <span>ID: ${escapeHtml(profile.id)}</span>
+          </div>
+        </div>
+        <div class="profile-actions">
+          <a class="button secondary" href="/profiles">&#1053;&#1072;&#1079;&#1072;&#1076;</a>
+          <a class="button" href="/profiles/${escapeHtml(profile.id)}/json">&#1057;&#1082;&#1072;&#1095;&#1072;&#1090;&#1100; JSON</a>
+        </div>
+      </div>
+
+      <div class="profile-detail-grid">
+        <article class="profile-detail-card">
+          <h2>&#1050;&#1083;&#1102;&#1095;&#1077;&#1074;&#1099;&#1077; &#1087;&#1072;&#1088;&#1072;&#1084;&#1077;&#1090;&#1088;&#1099;</h2>
+          <div class="profile-detail-values">${values || '<div class="summary-item"><span>Info</span><strong>Custom checks</strong></div>'}</div>
+        </article>
+        <article class="profile-detail-card">
+          <h2>&#1040;&#1082;&#1090;&#1080;&#1074;&#1085;&#1099;&#1077; &#1087;&#1088;&#1086;&#1074;&#1077;&#1088;&#1082;&#1080;</h2>
+          <ul class="profile-check-list">${checks || '<li>custom</li>'}</ul>
+        </article>
+      </div>
+
+      ${
+        technicalNotes.length
+          ? `<div class="profile-detail-card"><h2>&#1044;&#1086;&#1087;&#1086;&#1083;&#1085;&#1080;&#1090;&#1077;&#1083;&#1100;&#1085;&#1086;</h2><ul class="profile-check-list">${technicalNotes.map((item) => `<li>${escapeHtml(String(item))}</li>`).join('')}</ul></div>`
+          : ''
+      }
+
+      <h2>&#1058;&#1077;&#1093;&#1085;&#1080;&#1095;&#1077;&#1089;&#1082;&#1080;&#1081; JSON</h2>
       <pre>${escapeHtml(JSON.stringify(profile.config, null, 2))}</pre>
     </section>`
   );

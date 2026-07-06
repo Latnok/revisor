@@ -3,8 +3,8 @@ import type { ProfileConfig } from '../preflight/types.js';
 export const builtinProfiles: ProfileConfig[] = [
   {
     id: 'digital-print',
-    name: 'Digital / Offset Print',
-    description: 'Default commercial print profile for PDF/X-style CMYK production.',
+    name: 'Цифровая / офсетная печать',
+    description: 'Базовый профиль для листовой CMYK-печати: PDF/X, вылет 3 мм, безопасный отступ 3 мм, 250 DPI.',
     type: 'commercial_print',
     page: { widthMm: null, heightMm: null, toleranceMm: 1, allowAnySize: true },
     bleed: { requiredMm: 3 },
@@ -19,8 +19,8 @@ export const builtinProfiles: ProfileConfig[] = [
   },
   {
     id: 'multipage-print',
-    name: 'Multipage Print',
-    description: 'Page-by-page PDF profile for brochures, catalogs and bound products.',
+    name: 'Многостраничная печать',
+    description: 'Профиль для буклетов, каталогов и брошюр: постраничный PDF, вылет 3 мм, отступ 5 мм, кратность страниц.',
     type: 'multipage_print',
     bleed: { requiredMm: 3 },
     safeMargin: { requiredMm: 5 },
@@ -35,8 +35,8 @@ export const builtinProfiles: ProfileConfig[] = [
   },
   {
     id: 'wide-format',
-    name: 'Wide Format',
-    description: 'Large format banner and signage profile with lower DPI and larger safe margin.',
+    name: 'Широкоформатная печать',
+    description: 'Профиль для баннеров, постеров и вывесок: допускает ниже DPI, но требует больший безопасный отступ.',
     type: 'wide_format',
     safeMargin: { requiredMm: 20 },
     colors: { forbidRgb: true, maxTotalInkPercent: 280, allowedColorSpaces: ['DeviceCMYK', 'DeviceGray', 'Separation', 'DeviceN'] },
@@ -48,8 +48,8 @@ export const builtinProfiles: ProfileConfig[] = [
   },
   {
     id: 'packaging-special-finishing',
-    name: 'Packaging / Stickers / Special Finishing',
-    description: 'Packaging, labels and finishing profile with CutContour, White and finishing spot checks.',
+    name: 'Упаковка / стикеры / отделка',
+    description: 'Профиль для упаковки, этикеток и спецотделки: CutContour, белила, лак, фольга и spot-проверки.',
     type: 'packaging',
     bleed: { requiredMm: 3 },
     safeMargin: { requiredMm: 3 },
@@ -65,8 +65,8 @@ export const builtinProfiles: ProfileConfig[] = [
   },
   {
     id: 'oracal-contour-cut',
-    name: 'Oracal / Contour Cut',
-    description: 'Sticker and vinyl profile with required CutContour spot color.',
+    name: 'Oracal / контурная резка',
+    description: 'Профиль для наклеек и пленки с обязательным spot-контуром CutContour.',
     type: 'vinyl_cut',
     bleed: { requiredMm: 2 },
     colors: { forbidRgb: true, maxTotalInkPercent: 280 },
@@ -85,8 +85,8 @@ export const builtinProfiles: ProfileConfig[] = [
   },
   {
     id: 'flexo-label',
-    name: 'Flexo Label',
-    description: 'Flexographic label profile with Dieline, spot colors, white ink and 280% TAC.',
+    name: 'Флексо этикетка',
+    description: 'Флексо-профиль для этикеток: Dieline, spot colors, белила и ограничение суммы красок 280%.',
     type: 'flexo',
     bleed: { requiredMm: 2 },
     colors: { forbidRgb: true, maxSpotColors: 8, maxTotalInkPercent: 280, allowedColorSpaces: ['DeviceCMYK', 'Separation', 'DeviceN'] },
@@ -103,8 +103,8 @@ export const builtinProfiles: ProfileConfig[] = [
   },
   {
     id: 'business-card-90x50',
-    name: 'Business Card 90 x 50 mm',
-    description: 'Fixed-size business card profile.',
+    name: 'Визитка 90 x 50 мм',
+    description: 'Профиль визитки с проверкой формата 90 x 50 мм и внутреннего отступа от края 1 мм.',
     type: 'business_card',
     page: { widthMm: 90, heightMm: 50, toleranceMm: 1 },
     safeMargin: { requiredMm: 1 },
@@ -114,8 +114,8 @@ export const builtinProfiles: ProfileConfig[] = [
   },
   {
     id: 'trifold-a4-landscape',
-    name: 'Trifold A4 Landscape',
-    description: 'A4 landscape trifold profile.',
+    name: 'Трифолд A4 альбомный',
+    description: 'Профиль евро-буклета/трифолда на A4 альбомном формате 297 x 210 мм.',
     type: 'trifold',
     page: { widthMm: 297, heightMm: 210, toleranceMm: 1 },
     bleed: { requiredMm: 3 },
@@ -125,8 +125,8 @@ export const builtinProfiles: ProfileConfig[] = [
   },
   {
     id: 'flyer-a5',
-    name: 'Flyer A5',
-    description: 'A5 portrait flyer profile.',
+    name: 'Флаер A5',
+    description: 'Профиль флаера A5 портретного формата 148 x 210 мм с вылетом 3 мм.',
     type: 'flyer',
     page: { widthMm: 148, heightMm: 210, toleranceMm: 1 },
     bleed: { requiredMm: 3 },

@@ -311,6 +311,17 @@ export function layout(title: string, body: string): string {
     .profile-guide article { border:1px solid var(--line); border-radius:8px; padding:12px; background:var(--soft); }
     .profile-guide strong { display:block; margin-bottom:5px; }
     .profile-guide p { margin:0; color:var(--muted); font-size:13px; }
+    .profile-list-toolbar { display:grid; grid-template-columns:1fr auto; gap:12px; align-items:end; margin:16px 0; }
+    .profile-list-toolbar label { margin:0 0 6px; }
+    .profile-filter-buttons { display:flex; flex-wrap:wrap; gap:6px; }
+    .profile-filter-button { min-height:38px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); padding:8px 11px; box-shadow:none; font-size:13px; }
+    .profile-filter-button.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+    .profile-values { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+    .profile-values span { display:inline-flex; padding:4px 8px; border:1px solid var(--line); border-radius:999px; background:var(--soft); font-size:12px; font-weight:700; }
+    .profile-actions { display:flex; flex-wrap:wrap; gap:6px; }
+    .profile-actions .button { min-height:34px; padding:7px 10px; font-size:13px; box-shadow:none; }
+    .profile-actions .secondary { background:#fff; color:var(--ink); border:1px solid var(--line); }
+    .table-empty[hidden] { display:none; }
     .drop-icon, .feature-icon, .workflow-icon { width:42px; height:42px; border-radius:8px; display:grid; place-items:center; color:var(--accent); background:#eef2ff; }
     .brand-preview { display:flex; align-items:center; min-height:0; padding:0; background:transparent; border:0; border-radius:0; overflow:visible; }
     .brand-preview img { width:100%; height:300px; display:block; object-fit:contain; filter:saturate(1.08); }
@@ -326,7 +337,7 @@ export function layout(title: string, body: string): string {
     .upload-panel { border-color:rgba(79,70,229,.22); }
     @media (max-width:1100px) { .intro { grid-template-columns:1fr; min-height:auto; padding:32px 24px 26px; } .feature-grid { grid-template-columns:repeat(3,1fr); } .intro h1 { font-size:44px; } .brand-preview img { height:220px; } .profile-guide-grid { grid-template-columns:1fr 1fr; } }
     @media (max-width:900px) { .workflow { grid-template-columns:1fr 1fr; } }
-    @media (max-width:720px) { main { padding:12px; } .row, .steps, .workflow, .feature-grid, .profile-summary-grid, .profile-guide-grid { grid-template-columns:1fr; } nav { align-items:flex-start; flex-direction:column; padding:14px 16px; } nav a { margin-left:0; margin-right:6px; } .intro { padding:22px 16px; gap:20px; } .intro h1 { font-size:32px; } .lead { font-size:16px; } .hero-actions .button { width:100%; } .brand-preview, .checks-title, .band, .workflow-band { display:none; } .upload-card { padding:18px; } }
+    @media (max-width:720px) { main { padding:12px; } .row, .steps, .workflow, .feature-grid, .profile-summary-grid, .profile-guide-grid, .profile-list-toolbar { grid-template-columns:1fr; } nav { align-items:flex-start; flex-direction:column; padding:14px 16px; } nav a { margin-left:0; margin-right:6px; } .intro { padding:22px 16px; gap:20px; } .intro h1 { font-size:32px; } .lead { font-size:16px; } .hero-actions .button { width:100%; } .brand-preview, .checks-title, .band, .workflow-band { display:none; } .upload-card { padding:18px; } }
   </style>
 </head>
 <body>
@@ -524,34 +535,82 @@ export function uploadPage(profiles: ProfileView[]): string {
 
 export function profilesPage(profiles: ProfileView[]): string {
   const rows = profiles
-    .map(
-      (profile) => `<tr>
-        <td><a href="/profiles/${escapeHtml(profile.id)}">${escapeHtml(profile.name)}</a></td>
-        <td>${profile.isBuiltin ? 'Базовый' : 'Пользовательский'}</td>
-        <td>${escapeHtml(profile.description ?? '')}</td>
-      </tr>`
-    )
+    .map((profile) => {
+      const summary = profileUiSummary(profile);
+      const kind = profile.isBuiltin ? 'builtin' : 'custom';
+      const searchText = [profile.name, profile.description ?? '', summary.type, ...summary.values.map((item) => `${item.key} ${item.value}`), ...summary.checks].join(' ').toLowerCase();
+      const values = summary.values.slice(0, 6).map((item) => `<span>${escapeHtml(item.key)}: ${escapeHtml(item.value)}</span>`).join('');
+      const checks = summary.checks.slice(0, 6).map((item) => `<span>${escapeHtml(item)}</span>`).join('');
+      return `<tr data-profile-row data-profile-kind="${escapeHtml(kind)}" data-profile-search="${escapeHtml(searchText)}">
+        <td>
+          <a href="/profiles/${escapeHtml(profile.id)}"><strong>${escapeHtml(profile.name)}</strong></a>
+          <div class="muted">${escapeHtml(summary.type)}</div>
+          <div class="profile-values">${values || checks || `<span>custom</span>`}</div>
+        </td>
+        <td>${profile.isBuiltin ? '&#1057;&#1090;&#1072;&#1085;&#1076;&#1072;&#1088;&#1090;&#1085;&#1099;&#1081;' : '&#1055;&#1086;&#1083;&#1100;&#1079;&#1086;&#1074;&#1072;&#1090;&#1077;&#1083;&#1100;&#1089;&#1082;&#1080;&#1081;'}</td>
+        <td>${escapeHtml(profile.description ?? summary.description ?? '')}</td>
+        <td><div class="profile-actions"><a class="button" href="/profiles/${escapeHtml(profile.id)}">&#1054;&#1090;&#1082;&#1088;&#1099;&#1090;&#1100;</a><a class="button secondary" href="/profiles/${escapeHtml(profile.id)}/json">JSON</a></div></td>
+      </tr>`;
+    })
     .join('');
 
   return layout(
-    'Профили',
+    '\u041f\u0440\u043e\u0444\u0438\u043b\u0438',
     `<section>
-      <h1>Профили типографий</h1>
-      <p><a class="button" href="/profiles/new">Добавить профиль</a></p>
-      <table><thead><tr><th>Название</th><th>Тип</th><th>Описание</th></tr></thead><tbody>${rows}</tbody></table>
+      <h1>&#1055;&#1088;&#1086;&#1092;&#1080;&#1083;&#1080; &#1090;&#1080;&#1087;&#1086;&#1075;&#1088;&#1072;&#1092;&#1080;&#1081;</h1>
+      <div class="actions"><a class="button" href="/profiles/new">&#1044;&#1086;&#1073;&#1072;&#1074;&#1080;&#1090;&#1100; &#1087;&#1088;&#1086;&#1092;&#1080;&#1083;&#1100;</a></div>
+      <div class="profile-list-toolbar">
+        <div>
+          <label for="profile-search">&#1055;&#1086;&#1080;&#1089;&#1082; &#1087;&#1086; &#1087;&#1088;&#1086;&#1092;&#1080;&#1083;&#1103;&#1084;</label>
+          <input id="profile-search" data-profile-search-input type="search" placeholder="Digital, flexo, A5, DPI, TAC">
+        </div>
+        <div class="profile-filter-buttons" aria-label="Profile filters">
+          <button class="profile-filter-button active" type="button" data-profile-filter="all">&#1042;&#1089;&#1077;</button>
+          <button class="profile-filter-button" type="button" data-profile-filter="builtin">&#1057;&#1090;&#1072;&#1085;&#1076;&#1072;&#1088;&#1090;&#1085;&#1099;&#1077;</button>
+          <button class="profile-filter-button" type="button" data-profile-filter="custom">&#1055;&#1086;&#1083;&#1100;&#1079;&#1086;&#1074;&#1072;&#1090;&#1077;&#1083;&#1100;&#1089;&#1082;&#1080;&#1077;</button>
+        </div>
+      </div>
+      <table><thead><tr><th>&#1055;&#1088;&#1086;&#1092;&#1080;&#1083;&#1100;</th><th>&#1058;&#1080;&#1087;</th><th>&#1054;&#1087;&#1080;&#1089;&#1072;&#1085;&#1080;&#1077;</th><th>&#1044;&#1077;&#1081;&#1089;&#1090;&#1074;&#1080;&#1103;</th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="muted table-empty" data-profile-empty hidden>&#1053;&#1080;&#1095;&#1077;&#1075;&#1086; &#1085;&#1077; &#1085;&#1072;&#1081;&#1076;&#1077;&#1085;&#1086;.</p>
     </section>
     <section>
-      <h2>Загрузить профиль из JSON</h2>
-      <p class="muted">Импортируйте профиль, ранее скачанный из Prepress Checker. Если id уже занят, будет создан профиль с новым уникальным slug.</p>
+      <h2>&#1047;&#1072;&#1075;&#1088;&#1091;&#1079;&#1080;&#1090;&#1100; &#1087;&#1088;&#1086;&#1092;&#1080;&#1083;&#1100; &#1080;&#1079; JSON</h2>
+      <p class="muted">&#1048;&#1084;&#1087;&#1086;&#1088;&#1090;&#1080;&#1088;&#1091;&#1081;&#1090;&#1077; &#1087;&#1088;&#1086;&#1092;&#1080;&#1083;&#1100;, &#1088;&#1072;&#1085;&#1077;&#1077; &#1089;&#1082;&#1072;&#1095;&#1072;&#1085;&#1085;&#1099;&#1081; &#1080;&#1079; Prepress Checker. &#1045;&#1089;&#1083;&#1080; id &#1091;&#1078;&#1077; &#1079;&#1072;&#1085;&#1103;&#1090;, &#1073;&#1091;&#1076;&#1077;&#1090; &#1089;&#1086;&#1079;&#1076;&#1072;&#1085; &#1087;&#1088;&#1086;&#1092;&#1080;&#1083;&#1100; &#1089; &#1085;&#1086;&#1074;&#1099;&#1084; slug.</p>
       <form action="/profiles/import" method="post" enctype="multipart/form-data">
-        <label for="profile-json-file">JSON-файл профиля</label>
+        <label for="profile-json-file">JSON &#1092;&#1072;&#1081;&#1083;</label>
         <input id="profile-json-file" name="file" type="file" accept="application/json,.json" required>
-        <p><button type="submit">Загрузить профиль</button></p>
+        <p><button type="submit">&#1047;&#1072;&#1075;&#1088;&#1091;&#1079;&#1080;&#1090;&#1100;</button></p>
       </form>
-    </section>`
+    </section>
+    <script>
+      const profileSearchInput = document.querySelector('[data-profile-search-input]');
+      const profileRows = [...document.querySelectorAll('[data-profile-row]')];
+      const profileEmpty = document.querySelector('[data-profile-empty]');
+      let activeProfileFilter = 'all';
+      function applyProfileFilters() {
+        const query = (profileSearchInput?.value || '').trim().toLowerCase();
+        let visible = 0;
+        profileRows.forEach((row) => {
+          const kindOk = activeProfileFilter === 'all' || row.dataset.profileKind === activeProfileFilter;
+          const queryOk = !query || (row.dataset.profileSearch || '').includes(query);
+          const show = kindOk && queryOk;
+          row.hidden = !show;
+          if (show) visible += 1;
+        });
+        if (profileEmpty) profileEmpty.hidden = visible > 0;
+      }
+      document.querySelectorAll('[data-profile-filter]').forEach((button) => {
+        button.addEventListener('click', () => {
+          activeProfileFilter = button.dataset.profileFilter || 'all';
+          document.querySelectorAll('[data-profile-filter]').forEach((item) => item.classList.toggle('active', item === button));
+          applyProfileFilters();
+        });
+      });
+      profileSearchInput?.addEventListener('input', applyProfileFilters);
+      applyProfileFilters();
+    </script>`
   );
 }
-
 export function processingLogsPage(logs: ProcessingLogView[]): string {
   const rows = logs
     .map(

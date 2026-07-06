@@ -45,6 +45,87 @@ function formatBytes(value: number | null): string {
   return `${Math.round((value / 1024 / 1024) * 10) / 10} MB`;
 }
 
+type ProfileUiSummary = {
+  name: string;
+  description: string;
+  type: string;
+  values: Array<{ key: string; value: string }>;
+  checks: string[];
+};
+
+function jsonForScript(value: unknown): string {
+  return JSON.stringify(value).replaceAll('<', '\\u003c');
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+function numberFromRecord(record: Record<string, unknown>, key: string): number | undefined {
+  const value = record[key];
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+function boolFromRecord(record: Record<string, unknown>, key: string): boolean {
+  return record[key] === true;
+}
+
+function stringArrayFromRecord(record: Record<string, unknown>, key: string): string[] {
+  const value = record[key];
+  return Array.isArray(value) ? value.map(String).filter(Boolean) : [];
+}
+
+function profileUiSummary(profile: ProfileView): ProfileUiSummary {
+  const config = asRecord(profile.config);
+  const page = asRecord(config.page);
+  const bleed = asRecord(config.bleed);
+  const safeMargin = asRecord(config.safeMargin);
+  const colors = asRecord(config.colors);
+  const images = asRecord(config.images);
+  const fonts = asRecord(config.fonts);
+  const pdf = asRecord(config.pdf);
+  const cutContour = asRecord(config.cutContour);
+  const dieline = asRecord(config.dieline);
+  const technicalLayers = asRecord(config.technicalLayers);
+
+  const values: ProfileUiSummary['values'] = [];
+  const checks: string[] = [];
+  const width = numberFromRecord(page, 'widthMm');
+  const height = numberFromRecord(page, 'heightMm');
+  const bleedMm = numberFromRecord(bleed, 'requiredMm');
+  const safeMm = numberFromRecord(safeMargin, 'requiredMm');
+  const minDpi = numberFromRecord(images, 'minDpi');
+  const tac = numberFromRecord(colors, 'maxTotalInkPercent');
+  const maxSpots = numberFromRecord(colors, 'maxSpotColors');
+
+  if (width && height) values.push({ key: 'format', value: `${width} x ${height} mm` });
+  else if (boolFromRecord(page, 'allowAnySize')) values.push({ key: 'format', value: 'any size' });
+  if (bleedMm !== undefined) values.push({ key: 'bleed', value: `${bleedMm} mm` });
+  if (safeMm !== undefined) values.push({ key: 'safe', value: `${safeMm} mm` });
+  if (minDpi !== undefined) values.push({ key: 'dpi', value: `${minDpi} DPI` });
+  if (boolFromRecord(colors, 'forbidRgb')) values.push({ key: 'color', value: 'CMYK only' });
+  if (tac !== undefined) values.push({ key: 'tac', value: `${tac}%` });
+  if (maxSpots !== undefined) values.push({ key: 'spots', value: `${maxSpots}` });
+  if (boolFromRecord(pdf, 'requirePdfX')) values.push({ key: 'pdfx', value: stringArrayFromRecord(pdf, 'allowedStandards').join(', ') || 'required' });
+
+  if (boolFromRecord(fonts, 'mustBeEmbedded')) checks.push('fonts');
+  if (boolFromRecord(colors, 'forbidRgb')) checks.push('rgb');
+  if (bleedMm !== undefined) checks.push('bleed');
+  if (safeMm !== undefined) checks.push('safe');
+  if (minDpi !== undefined) checks.push('images');
+  if (tac !== undefined) checks.push('tac');
+  if (maxSpots !== undefined) checks.push('spots');
+  if (boolFromRecord(cutContour, 'required')) checks.push('cut');
+  if (stringArrayFromRecord(technicalLayers, 'required').length > 0 || stringArrayFromRecord(dieline, 'spotNames').length > 0) checks.push('dieline');
+
+  return {
+    name: profile.name,
+    description: profile.description ?? (typeof config.description === 'string' ? config.description : ''),
+    type: typeof config.type === 'string' ? config.type.replaceAll('_', ' ') : 'print profile',
+    values,
+    checks: [...new Set(checks)]
+  };
+}
 export function layout(title: string, body: string): string {
   return `<!doctype html>
 <html lang="ru">
@@ -201,6 +282,35 @@ export function layout(title: string, body: string): string {
     .retention-value { display:inline-flex; align-items:center; min-height:28px; padding:4px 9px; border:1px solid #c7d2fe; border-radius:999px; background:#eef2ff; color:var(--accent); font-size:13px; font-weight:800; white-space:nowrap; }
     .retention-range { width:100%; padding:0; border:0; background:transparent; accent-color:var(--accent); }
     .retention-scale { display:flex; justify-content:space-between; color:var(--muted); font-size:12px; font-weight:650; }
+    .workbench { grid-template-columns:minmax(320px,.82fr) minmax(440px,1.18fr); align-items:start; min-height:auto; padding:28px; background:#f8fafc; }
+    .workbench::before { display:none; }
+    .workbench h1 { max-width:620px; font-size:38px; }
+    .workbench .lead { font-size:16px; max-width:560px; }
+    .workbench-list { display:grid; gap:10px; margin:18px 0 0; padding:0; list-style:none; }
+    .workbench-list li { display:grid; grid-template-columns:24px 1fr; gap:10px; align-items:start; color:#334155; }
+    .workbench-list span { display:grid; place-items:center; width:24px; height:24px; border-radius:50%; background:#dcfce7; color:#166534; font-weight:800; }
+    .drop-zone { display:grid; place-items:center; gap:8px; min-height:150px; margin:14px 0; padding:18px; border:1.5px dashed #a5b4fc; border-radius:8px; background:#f8fafc; text-align:center; cursor:pointer; transition:border-color .15s ease, background .15s ease; }
+    .drop-zone:hover, .drop-zone.dragover { border-color:var(--accent); background:#eef2ff; }
+    .drop-zone strong { font-size:16px; }
+    .drop-zone span { color:var(--muted); }
+    .drop-zone-icon { display:grid; place-items:center; width:46px; height:46px; border-radius:8px; background:#eef2ff; color:var(--accent); font-weight:900; }
+    .file-input-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); clip-path:inset(50%); white-space:nowrap; }
+    .file-name { display:inline-flex; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:5px 9px; border:1px solid var(--line); border-radius:999px; background:#fff; font-size:13px; }
+    .profile-summary { border:1px solid var(--line); border-radius:8px; padding:14px; margin:14px 0; background:#fff; }
+    .profile-summary-head { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; margin-bottom:10px; }
+    .profile-summary h3 { margin:0 0 4px; font-size:16px; }
+    .profile-type { color:var(--muted); font-size:13px; }
+    .profile-summary-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
+    .summary-item { border:1px solid var(--line); border-radius:8px; padding:9px; background:var(--soft); }
+    .summary-item span { display:block; color:var(--muted); font-size:12px; font-weight:700; }
+    .summary-item strong { display:block; margin-top:2px; font-size:14px; }
+    .summary-checks { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+    .summary-checks span { display:inline-flex; padding:4px 8px; border-radius:999px; background:#eef2ff; color:var(--accent); font-size:12px; font-weight:800; }
+    .profile-guide { background:#fff; border:1px solid var(--line); border-radius:8px; padding:16px; margin:16px 0; }
+    .profile-guide-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+    .profile-guide article { border:1px solid var(--line); border-radius:8px; padding:12px; background:var(--soft); }
+    .profile-guide strong { display:block; margin-bottom:5px; }
+    .profile-guide p { margin:0; color:var(--muted); font-size:13px; }
     .drop-icon, .feature-icon, .workflow-icon { width:42px; height:42px; border-radius:8px; display:grid; place-items:center; color:var(--accent); background:#eef2ff; }
     .brand-preview { display:flex; align-items:center; min-height:0; padding:0; background:transparent; border:0; border-radius:0; overflow:visible; }
     .brand-preview img { width:100%; height:300px; display:block; object-fit:contain; filter:saturate(1.08); }
@@ -214,9 +324,9 @@ export function layout(title: string, body: string): string {
     .workflow-step { background:transparent; border-color:rgba(255,255,255,.18); color:#fff; }
     .workflow-step::before { display:none; }
     .upload-panel { border-color:rgba(79,70,229,.22); }
-    @media (max-width:1100px) { .intro { grid-template-columns:1fr; min-height:auto; padding:32px 24px 26px; } .feature-grid { grid-template-columns:repeat(3,1fr); } .intro h1 { font-size:44px; } .brand-preview img { height:220px; } }
+    @media (max-width:1100px) { .intro { grid-template-columns:1fr; min-height:auto; padding:32px 24px 26px; } .feature-grid { grid-template-columns:repeat(3,1fr); } .intro h1 { font-size:44px; } .brand-preview img { height:220px; } .profile-guide-grid { grid-template-columns:1fr 1fr; } }
     @media (max-width:900px) { .workflow { grid-template-columns:1fr 1fr; } }
-    @media (max-width:720px) { main { padding:12px; } .row, .steps, .workflow, .feature-grid { grid-template-columns:1fr; } nav { align-items:flex-start; flex-direction:column; padding:14px 16px; } nav a { margin-left:0; margin-right:6px; } .intro { padding:22px 16px; gap:20px; } .intro h1 { font-size:32px; } .lead { font-size:16px; } .hero-actions .button { width:100%; } .brand-preview, .checks-title, .band, .workflow-band { display:none; } .upload-card { padding:18px; } }
+    @media (max-width:720px) { main { padding:12px; } .row, .steps, .workflow, .feature-grid, .profile-summary-grid, .profile-guide-grid { grid-template-columns:1fr; } nav { align-items:flex-start; flex-direction:column; padding:14px 16px; } nav a { margin-left:0; margin-right:6px; } .intro { padding:22px 16px; gap:20px; } .intro h1 { font-size:32px; } .lead { font-size:16px; } .hero-actions .button { width:100%; } .brand-preview, .checks-title, .band, .workflow-band { display:none; } .upload-card { padding:18px; } }
   </style>
 </head>
 <body>
@@ -230,10 +340,11 @@ export function uploadPage(profiles: ProfileView[]): string {
   const options = profiles
     .map((profile) => `<option value="${escapeHtml(profile.id)}">${escapeHtml(profile.name)}</option>`)
     .join('');
+  const profileData = Object.fromEntries(profiles.map((profile) => [profile.id, profileUiSummary(profile)]));
 
   return layout(
     'Проверка PDF для печати',
-    `<section class="intro">
+    `<section class="intro workbench">
       <div>
         <span class="eyebrow">AI-preflight</span>
         <h1>Автоматическая <span class="gradient-text">проверка макетов</span> перед печатью</h1>
@@ -259,10 +370,26 @@ export function uploadPage(profiles: ProfileView[]): string {
           <h2>Загрузить макет</h2>
           <p class="muted">Выберите PDF и профиль проверки. Результат появится только после анализа файла.</p>
           <form id="upload-form" action="/jobs" method="post" enctype="multipart/form-data">
-            <label for="file">PDF-файл</label>
-            <input id="file" name="file" type="file" accept="application/pdf,.pdf" required>
+            <label class="drop-zone" for="file" data-drop-zone>
+              <span class="drop-zone-icon" aria-hidden="true">PDF</span>
+              <strong>&#1055;&#1077;&#1088;&#1077;&#1090;&#1072;&#1097;&#1080;&#1090;&#1077; PDF &#1089;&#1102;&#1076;&#1072;</strong>
+              <span>&#1080;&#1083;&#1080; &#1074;&#1099;&#1073;&#1077;&#1088;&#1080;&#1090;&#1077; &#1092;&#1072;&#1081;&#1083; &#1085;&#1072; &#1082;&#1086;&#1084;&#1087;&#1100;&#1102;&#1090;&#1077;&#1088;&#1077;</span>
+              <span class="file-name" id="selectedFileName">&#1060;&#1072;&#1081;&#1083; &#1085;&#1077; &#1074;&#1099;&#1073;&#1088;&#1072;&#1085;</span>
+            </label>
+            <input class="file-input-hidden" id="file" name="file" type="file" accept="application/pdf,.pdf" required>
             <label for="profileId">Профиль типографии</label>
             <select id="profileId" name="profileId" required>${options}</select>
+            <aside class="profile-summary" id="profileSummary" aria-live="polite">
+              <div class="profile-summary-head">
+                <div>
+                  <h3 id="profileSummaryName">&#1055;&#1088;&#1086;&#1092;&#1080;&#1083;&#1100; &#1087;&#1088;&#1086;&#1074;&#1077;&#1088;&#1082;&#1080;</h3>
+                  <div class="profile-type" id="profileSummaryType">&#1042;&#1099;&#1073;&#1077;&#1088;&#1080;&#1090;&#1077; &#1087;&#1088;&#1086;&#1092;&#1080;&#1083;&#1100;</div>
+                </div>
+              </div>
+              <p class="muted" id="profileSummaryDescription">&#1050;&#1083;&#1102;&#1095;&#1077;&#1074;&#1099;&#1077; &#1087;&#1072;&#1088;&#1072;&#1084;&#1077;&#1090;&#1088;&#1099; &#1087;&#1088;&#1086;&#1092;&#1080;&#1083;&#1103; &#1087;&#1086;&#1103;&#1074;&#1103;&#1090;&#1089;&#1103; &#1079;&#1076;&#1077;&#1089;&#1100;.</p>
+              <div class="profile-summary-grid" id="profileSummaryValues"></div>
+              <div class="summary-checks" id="profileSummaryChecks"></div>
+            </aside>
             <div class="retention-control">
               <div class="retention-head">
                 <label for="reportRetentionDays">&#1057;&#1088;&#1086;&#1082; &#1076;&#1086;&#1089;&#1090;&#1091;&#1087;&#1072; &#1082; &#1086;&#1090;&#1095;&#1077;&#1090;&#1091;</label>
@@ -327,9 +454,54 @@ export function uploadPage(profiles: ProfileView[]): string {
       </div>
     </section>
 
+    <script type="application/json" id="profile-data">${jsonForScript(profileData)}</script>
     <script>
       const form = document.getElementById('upload-form');
       const button = document.getElementById('upload-button');
+      const fileInput = document.getElementById('file');
+      const dropZone = document.querySelector('[data-drop-zone]');
+      const selectedFileName = document.getElementById('selectedFileName');
+      const profileSelect = document.getElementById('profileId');
+      const profileSummaryName = document.getElementById('profileSummaryName');
+      const profileSummaryType = document.getElementById('profileSummaryType');
+      const profileSummaryDescription = document.getElementById('profileSummaryDescription');
+      const profileSummaryValues = document.getElementById('profileSummaryValues');
+      const profileSummaryChecks = document.getElementById('profileSummaryChecks');
+      const profileData = JSON.parse(document.getElementById('profile-data')?.textContent || '{}');
+      const summaryLabels = { format:'\u0424\u043E\u0440\u043C\u0430\u0442', bleed:'Bleed', safe:'\u041E\u0442\u0441\u0442\u0443\u043F', dpi:'DPI', color:'\u0426\u0432\u0435\u0442', tac:'TAC', spots:'Spot colors', pdfx:'PDF/X' };
+      const checkLabels = { fonts:'\u0428\u0440\u0438\u0444\u0442\u044B', rgb:'RGB', bleed:'Bleed', safe:'\u041E\u0442\u0441\u0442\u0443\u043F', images:'DPI', tac:'TAC', spots:'Spot colors', cut:'CutContour', dieline:'Dieline' };
+      function formatUploadBytes(value) {
+        if (!value) return '';
+        if (value < 1024 * 1024) return Math.max(1, Math.round(value / 1024)) + ' KB';
+        return (Math.round((value / 1024 / 1024) * 10) / 10) + ' MB';
+      }
+      function updateSelectedFile() {
+        const file = fileInput?.files?.[0];
+        if (selectedFileName) selectedFileName.textContent = file ? file.name + ' - ' + formatUploadBytes(file.size) : '\u0424\u0430\u0439\u043B \u043D\u0435 \u0432\u044B\u0431\u0440\u0430\u043D';
+      }
+      function renderProfileSummary() {
+        const summary = profileData[profileSelect?.value || ''];
+        if (!summary) return;
+        if (profileSummaryName) profileSummaryName.textContent = summary.name || '\u041F\u0440\u043E\u0444\u0438\u043B\u044C';
+        if (profileSummaryType) profileSummaryType.textContent = summary.type || 'print profile';
+        if (profileSummaryDescription) profileSummaryDescription.textContent = summary.description || '\u041E\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u043D\u0435 \u0437\u0430\u0434\u0430\u043D\u043E.';
+        if (profileSummaryValues) profileSummaryValues.innerHTML = (summary.values || []).map((item) => '<div class="summary-item"><span>' + (summaryLabels[item.key] || item.key) + '</span><strong>' + item.value + '</strong></div>').join('') || '<div class="summary-item"><span>Info</span><strong>Custom checks</strong></div>';
+        if (profileSummaryChecks) profileSummaryChecks.innerHTML = (summary.checks || []).map((key) => '<span>' + (checkLabels[key] || key) + '</span>').join('');
+      }
+      fileInput?.addEventListener('change', updateSelectedFile);
+      dropZone?.addEventListener('dragover', (event) => { event.preventDefault(); dropZone.classList.add('dragover'); });
+      dropZone?.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+      dropZone?.addEventListener('drop', (event) => {
+        event.preventDefault();
+        dropZone.classList.remove('dragover');
+        if (fileInput && event.dataTransfer?.files?.length) {
+          fileInput.files = event.dataTransfer.files;
+          updateSelectedFile();
+        }
+      });
+      profileSelect?.addEventListener('change', renderProfileSummary);
+      updateSelectedFile();
+      renderProfileSummary();
       const retentionInput = document.getElementById('reportRetentionDays');
       const retentionValue = document.getElementById('reportRetentionDaysValue');
       function retentionLabel(value) {
@@ -415,6 +587,17 @@ export function newProfilePage(error?: string): string {
     `<section>
       <h1>Новый профиль типографии</h1>
       ${error ? `<p class="muted">${escapeHtml(error)}</p>` : ''}
+      <div class="profile-guide">
+        <h2>&#1050;&#1072;&#1082; &#1079;&#1072;&#1076;&#1072;&#1074;&#1072;&#1090;&#1100; &#1087;&#1072;&#1088;&#1072;&#1084;&#1077;&#1090;&#1088;&#1099;</h2>
+        <div class="profile-guide-grid">
+          <article><strong>Bleed</strong><p>&#1060;&#1086;&#1085; &#1080; &#1080;&#1079;&#1086;&#1073;&#1088;&#1072;&#1078;&#1077;&#1085;&#1080;&#1103; &#1074;&#1099;&#1093;&#1086;&#1076;&#1103;&#1090; &#1079;&#1072; &#1083;&#1080;&#1085;&#1080;&#1102; &#1088;&#1077;&#1079;&#1072;. &#1054;&#1073;&#1099;&#1095;&#1085;&#1086; 2-3 mm.</p></article>
+          <article><strong>&#1054;&#1090;&#1089;&#1090;&#1091;&#1087; &#1086;&#1090; &#1082;&#1088;&#1072;&#1103;</strong><p>&#1042;&#1072;&#1078;&#1085;&#1099;&#1081; &#1090;&#1077;&#1082;&#1089;&#1090; &#1080; &#1083;&#1086;&#1075;&#1086;&#1090;&#1080;&#1087;&#1099; &#1076;&#1077;&#1088;&#1078;&#1072;&#1090; &#1074;&#1085;&#1091;&#1090;&#1088;&#1080; &#1092;&#1086;&#1088;&#1084;&#1072;&#1090;&#1072;, &#1095;&#1090;&#1086;&#1073;&#1099; &#1087;&#1086;&#1088;&#1077;&#1079;&#1082;&#1072; &#1085;&#1077; &#1089;&#1098;&#1077;&#1083;&#1072; &#1089;&#1084;&#1099;&#1089;&#1083; &#1084;&#1072;&#1082;&#1077;&#1090;&#1072;.</p></article>
+          <article><strong>DPI</strong><p>&#1069;&#1092;&#1092;&#1077;&#1082;&#1090;&#1080;&#1074;&#1085;&#1086;&#1077; &#1088;&#1072;&#1079;&#1088;&#1077;&#1096;&#1077;&#1085;&#1080;&#1077; &#1088;&#1072;&#1089;&#1090;&#1088;&#1072;. &#1044;&#1083;&#1103; &#1084;&#1077;&#1083;&#1082;&#1086;&#1081; &#1087;&#1077;&#1095;&#1072;&#1090;&#1080; &#1095;&#1072;&#1097;&#1077; 250-300 DPI.</p></article>
+          <article><strong>RGB / CMYK</strong><p>RGB &#1086;&#1087;&#1072;&#1089;&#1077;&#1085; &#1085;&#1077;&#1087;&#1088;&#1077;&#1076;&#1089;&#1082;&#1072;&#1079;&#1091;&#1077;&#1084;&#1099;&#1084; &#1087;&#1088;&#1077;&#1086;&#1073;&#1088;&#1072;&#1079;&#1086;&#1074;&#1072;&#1085;&#1080;&#1077;&#1084; &#1094;&#1074;&#1077;&#1090;&#1072;. &#1044;&#1083;&#1103; &#1087;&#1077;&#1095;&#1072;&#1090;&#1080; &#1086;&#1073;&#1099;&#1095;&#1085;&#1086; &#1085;&#1091;&#1078;&#1077;&#1085; CMYK.</p></article>
+          <article><strong>TAC</strong><p>&#1057;&#1091;&#1084;&#1084;&#1072; C+M+Y+K &#1074; &#1090;&#1086;&#1095;&#1082;&#1077;. &#1054;&#1089;&#1086;&#1073;&#1077;&#1085;&#1085;&#1086; &#1074;&#1072;&#1078;&#1085;&#1086; &#1076;&#1083;&#1103; &#1092;&#1083;&#1077;&#1082;&#1089;&#1086;, &#1075;&#1076;&#1077; &#1083;&#1080;&#1084;&#1080;&#1090; &#1095;&#1072;&#1089;&#1090;&#1086; 260-300%.</p></article>
+          <article><strong>Spot / Dieline</strong><p>&#1054;&#1090;&#1076;&#1077;&#1083;&#1100;&#1085;&#1099;&#1077; spot-&#1094;&#1074;&#1077;&#1090;&#1072; &#1085;&#1091;&#1078;&#1085;&#1099; &#1076;&#1083;&#1103; &#1074;&#1099;&#1089;&#1077;&#1095;&#1082;&#1080;, &#1073;&#1077;&#1083;&#1080;&#1083;, &#1083;&#1072;&#1082;&#1072; &#1080; &#1092;&#1086;&#1083;&#1100;&#1075;&#1080;.</p></article>
+        </div>
+      </div>
       <form action="/profiles" method="post">
         <fieldset>
           <legend>Общие параметры профиля</legend>

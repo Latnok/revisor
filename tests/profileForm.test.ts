@@ -6,7 +6,11 @@ describe('buildProfileFromForm', () => {
     const { slug, config } = buildProfileFromForm({
       name: 'Print House',
       description: 'Main profile',
+      pageWidthMm: '90',
+      pageHeightMm: '50',
+      pageToleranceMm: '0.5',
       bleedMm: '3',
+      safeMarginMm: '1',
       forbidRgb: 'on',
       minDpi: '250',
       mustEmbedFonts: 'on',
@@ -19,6 +23,8 @@ describe('buildProfileFromForm', () => {
     });
 
     expect(slug).toBe('print-house');
+    expect(config.page).toEqual({ widthMm: 90, heightMm: 50, toleranceMm: 0.5 });
+    expect(config.safeMargin).toEqual({ requiredMm: 1 });
     expect(config.colors?.forbidRgb).toBe(true);
     expect(config.colors?.maxTotalInkPercent).toBe(280);
     expect(config.cutContour?.spotNames).toEqual(['CutContour', 'KissCut']);

@@ -311,6 +311,12 @@ export function layout(title: string, body: string): string {
     .profile-guide article { border:1px solid var(--line); border-radius:8px; padding:12px; background:var(--soft); }
     .profile-guide strong { display:block; margin-bottom:5px; }
     .profile-guide p { margin:0; color:var(--muted); font-size:13px; }
+    .profile-presets { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:16px 0; }
+    .preset-button { display:block; width:100%; text-align:left; min-height:88px; padding:12px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); box-shadow:none; }
+    .preset-button strong { display:block; margin-bottom:4px; font-size:14px; }
+    .preset-button span { display:block; color:var(--muted); font-size:12px; line-height:1.35; }
+    .preset-button:hover { border-color:var(--accent); background:#f8fafc; }
+    .field-note { margin:0 0 12px; color:var(--muted); font-size:13px; }
     .profile-list-toolbar { display:grid; grid-template-columns:1fr auto; gap:12px; align-items:end; margin:16px 0; }
     .profile-list-toolbar label { margin:0 0 6px; }
     .profile-filter-buttons { display:flex; flex-wrap:wrap; gap:6px; }
@@ -335,9 +341,9 @@ export function layout(title: string, body: string): string {
     .workflow-step { background:transparent; border-color:rgba(255,255,255,.18); color:#fff; }
     .workflow-step::before { display:none; }
     .upload-panel { border-color:rgba(79,70,229,.22); }
-    @media (max-width:1100px) { .intro { grid-template-columns:1fr; min-height:auto; padding:32px 24px 26px; } .feature-grid { grid-template-columns:repeat(3,1fr); } .intro h1 { font-size:44px; } .brand-preview img { height:220px; } .profile-guide-grid { grid-template-columns:1fr 1fr; } }
+    @media (max-width:1100px) { .intro { grid-template-columns:1fr; min-height:auto; padding:32px 24px 26px; } .feature-grid { grid-template-columns:repeat(3,1fr); } .intro h1 { font-size:44px; } .brand-preview img { height:220px; } .profile-guide-grid { grid-template-columns:1fr 1fr; } .profile-presets { grid-template-columns:1fr 1fr; } }
     @media (max-width:900px) { .workflow { grid-template-columns:1fr 1fr; } }
-    @media (max-width:720px) { main { padding:12px; } .row, .steps, .workflow, .feature-grid, .profile-summary-grid, .profile-guide-grid, .profile-list-toolbar { grid-template-columns:1fr; } nav { align-items:flex-start; flex-direction:column; padding:14px 16px; } nav a { margin-left:0; margin-right:6px; } .intro { padding:22px 16px; gap:20px; } .intro h1 { font-size:32px; } .lead { font-size:16px; } .hero-actions .button { width:100%; } .brand-preview, .checks-title, .band, .workflow-band { display:none; } .upload-card { padding:18px; } }
+    @media (max-width:720px) { main { padding:12px; } .row, .steps, .workflow, .feature-grid, .profile-summary-grid, .profile-guide-grid, .profile-list-toolbar, .profile-presets { grid-template-columns:1fr; } nav { align-items:flex-start; flex-direction:column; padding:14px 16px; } nav a { margin-left:0; margin-right:6px; } .intro { padding:22px 16px; gap:20px; } .intro h1 { font-size:32px; } .lead { font-size:16px; } .hero-actions .button { width:100%; } .brand-preview, .checks-title, .band, .workflow-band { display:none; } .upload-card { padding:18px; } }
   </style>
 </head>
 <body>
@@ -657,6 +663,16 @@ export function newProfilePage(error?: string): string {
           <article><strong>Spot / Dieline</strong><p>&#1054;&#1090;&#1076;&#1077;&#1083;&#1100;&#1085;&#1099;&#1077; spot-&#1094;&#1074;&#1077;&#1090;&#1072; &#1085;&#1091;&#1078;&#1085;&#1099; &#1076;&#1083;&#1103; &#1074;&#1099;&#1089;&#1077;&#1095;&#1082;&#1080;, &#1073;&#1077;&#1083;&#1080;&#1083;, &#1083;&#1072;&#1082;&#1072; &#1080; &#1092;&#1086;&#1083;&#1100;&#1075;&#1080;.</p></article>
         </div>
       </div>
+      <div class="profile-guide">
+        <h2>&#1041;&#1099;&#1089;&#1090;&#1088;&#1099;&#1077; &#1087;&#1088;&#1077;&#1089;&#1077;&#1090;&#1099;</h2>
+        <p class="field-note">&#1042;&#1099;&#1073;&#1077;&#1088;&#1080;&#1090;&#1077; &#1089;&#1090;&#1072;&#1088;&#1090;&#1086;&#1074;&#1099;&#1081; &#1090;&#1080;&#1087; &#1088;&#1072;&#1073;&#1086;&#1090;&#1099;: &#1092;&#1086;&#1088;&#1084;&#1091; &#1084;&#1086;&#1078;&#1085;&#1086; &#1076;&#1086;&#1085;&#1072;&#1089;&#1090;&#1088;&#1086;&#1080;&#1090;&#1100; &#1087;&#1086;&#1089;&#1083;&#1077; &#1072;&#1074;&#1090;&#1086;&#1079;&#1072;&#1087;&#1086;&#1083;&#1085;&#1077;&#1085;&#1080;&#1103;.</p>
+        <div class="profile-presets">
+          <button class="preset-button" type="button" data-profile-preset="digital"><strong>&#1062;&#1080;&#1092;&#1088;&#1072; / &#1086;&#1092;&#1089;&#1077;&#1090;</strong><span>Bleed 3 mm, safe 3 mm, 250 DPI, CMYK, TAC 300%.</span></button>
+          <button class="preset-button" type="button" data-profile-preset="flexo"><strong>&#1060;&#1083;&#1077;&#1082;&#1089;&#1086; &#1101;&#1090;&#1080;&#1082;&#1077;&#1090;&#1082;&#1072;</strong><span>Bleed 2 mm, Dieline, spot colors до 8, TAC 280%.</span></button>
+          <button class="preset-button" type="button" data-profile-preset="businessCard"><strong>&#1042;&#1080;&#1079;&#1080;&#1090;&#1082;&#1072; 90 x 50</strong><span>&#1055;&#1088;&#1086;&#1074;&#1077;&#1088;&#1082;&#1072; &#1092;&#1086;&#1088;&#1084;&#1072;&#1090;&#1072; &#1080; &#1086;&#1090;&#1089;&#1090;&#1091;&#1087;&#1072; &#1074;&#1085;&#1091;&#1090;&#1088;&#1100; 1 mm.</span></button>
+          <button class="preset-button" type="button" data-profile-preset="plotter"><strong>&#1055;&#1083;&#1086;&#1090;&#1090;&#1077;&#1088; / &#1089;&#1090;&#1080;&#1082;&#1077;&#1088;</strong><span>CutContour, bleed 2 mm, CMYK, spot contour names.</span></button>
+        </div>
+      </div>
       <form action="/profiles" method="post">
         <fieldset>
           <legend>Общие параметры профиля</legend>
@@ -676,6 +692,43 @@ export function newProfilePage(error?: string): string {
 
         <fieldset>
           <legend>Тип печати: цифровая / офсетная</legend>
+          <p class="field-note">&#1069;&#1090;&#1086;&#1090; &#1073;&#1083;&#1086;&#1082; &#1086;&#1090;&#1074;&#1077;&#1095;&#1072;&#1077;&#1090; &#1079;&#1072; &#1075;&#1077;&#1086;&#1084;&#1077;&#1090;&#1088;&#1080;&#1102; &#1084;&#1072;&#1082;&#1077;&#1090;&#1072;: &#1092;&#1086;&#1088;&#1084;&#1072;&#1090;, &#1074;&#1099;&#1083;&#1077;&#1090;&#1099; &#1080; &#1086;&#1090;&#1089;&#1090;&#1091;&#1087; &#1074;&#1072;&#1078;&#1085;&#1099;&#1093; &#1101;&#1083;&#1077;&#1084;&#1077;&#1085;&#1090;&#1086;&#1074; &#1074;&#1085;&#1091;&#1090;&#1088;&#1100;.</p>
+          <div class="row">
+            <div>
+              <div class="field-head">
+                <label for="pageWidthMm">&#1064;&#1080;&#1088;&#1080;&#1085;&#1072; &#1084;&#1072;&#1082;&#1077;&#1090;&#1072;, &#1084;&#1084;</label>
+                <button class="help-button" type="button" data-help-title="&#1064;&#1080;&#1088;&#1080;&#1085;&#1072; &#1084;&#1072;&#1082;&#1077;&#1090;&#1072;" data-help-body="&#1047;&#1072;&#1076;&#1072;&#1081;&#1090;&#1077; &#1092;&#1080;&#1085;&#1072;&#1083;&#1100;&#1085;&#1099;&#1081; &#1088;&#1072;&#1079;&#1084;&#1077;&#1088; &#1087;&#1086; TrimBox/MediaBox. &#1045;&#1089;&#1083;&#1080; &#1087;&#1086;&#1083;&#1077; &#1087;&#1091;&#1089;&#1090;&#1086;&#1077;, &#1088;&#1072;&#1079;&#1084;&#1077;&#1088; &#1089;&#1090;&#1088;&#1072;&#1085;&#1080;&#1094;&#1099; &#1085;&#1077; &#1086;&#1075;&#1088;&#1072;&#1085;&#1080;&#1095;&#1080;&#1074;&#1072;&#1077;&#1090;&#1089;&#1103;.">?</button>
+              </div>
+              <input id="pageWidthMm" name="pageWidthMm" type="number" step="0.1" placeholder="90">
+              <p class="hint">&#1042;&#1080;&#1079;&#1080;&#1090;&#1082;&#1072;: 90. A5: 148. A4 landscape: 297.</p>
+            </div>
+            <div>
+              <div class="field-head">
+                <label for="pageHeightMm">&#1042;&#1099;&#1089;&#1086;&#1090;&#1072; &#1084;&#1072;&#1082;&#1077;&#1090;&#1072;, &#1084;&#1084;</label>
+                <button class="help-button" type="button" data-help-title="&#1042;&#1099;&#1089;&#1086;&#1090;&#1072; &#1084;&#1072;&#1082;&#1077;&#1090;&#1072;" data-help-body="&#1042;&#1090;&#1086;&#1088;&#1072;&#1103; &#1089;&#1090;&#1086;&#1088;&#1086;&#1085;&#1072; &#1092;&#1086;&#1088;&#1084;&#1072;&#1090;&#1072;. &#1055;&#1088;&#1086;&#1092;&#1080;&#1083;&#1100; &#1087;&#1088;&#1086;&#1074;&#1077;&#1088;&#1080;&#1090; &#1082;&#1072;&#1078;&#1076;&#1091;&#1102; &#1089;&#1090;&#1088;&#1072;&#1085;&#1080;&#1094;&#1091; &#1085;&#1072; &#1089;&#1086;&#1074;&#1087;&#1072;&#1076;&#1077;&#1085;&#1080;&#1077; &#1089; &#1101;&#1090;&#1080;&#1084; &#1088;&#1072;&#1079;&#1084;&#1077;&#1088;&#1086;&#1084;.">?</button>
+              </div>
+              <input id="pageHeightMm" name="pageHeightMm" type="number" step="0.1" placeholder="50">
+              <p class="hint">&#1042;&#1080;&#1079;&#1080;&#1090;&#1082;&#1072;: 50. A5: 210. A4 landscape: 210.</p>
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <div class="field-head">
+                <label for="pageToleranceMm">&#1044;&#1086;&#1087;&#1091;&#1089;&#1082; &#1092;&#1086;&#1088;&#1084;&#1072;&#1090;&#1072;, &#1084;&#1084;</label>
+                <button class="help-button" type="button" data-help-title="&#1044;&#1086;&#1087;&#1091;&#1089;&#1082; &#1092;&#1086;&#1088;&#1084;&#1072;&#1090;&#1072;" data-help-body="&#1053;&#1072; &#1089;&#1082;&#1086;&#1083;&#1100;&#1082;&#1086; &#1084;&#1080;&#1083;&#1083;&#1080;&#1084;&#1077;&#1090;&#1088;&#1086;&#1074; PDF &#1084;&#1086;&#1078;&#1077;&#1090; &#1086;&#1090;&#1083;&#1080;&#1095;&#1072;&#1090;&#1100;&#1089;&#1103; &#1086;&#1090; &#1079;&#1072;&#1076;&#1072;&#1085;&#1085;&#1086;&#1075;&#1086; &#1092;&#1086;&#1088;&#1084;&#1072;&#1090;&#1072;. &#1054;&#1073;&#1099;&#1095;&#1085;&#1086; 0.5-1 &#1084;&#1084;.">?</button>
+              </div>
+              <input id="pageToleranceMm" name="pageToleranceMm" type="number" step="0.1" value="1">
+              <p class="hint">&#1044;&#1083;&#1103; &#1087;&#1077;&#1095;&#1072;&#1090;&#1080; &#1086;&#1073;&#1099;&#1095;&#1085;&#1086; 1 &#1084;&#1084;, &#1076;&#1083;&#1103; &#1090;&#1086;&#1095;&#1085;&#1099;&#1093; &#1092;&#1086;&#1088;&#1084;&#1072;&#1090;&#1086;&#1074; 0.5 &#1084;&#1084;.</p>
+            </div>
+            <div>
+              <div class="field-head">
+                <label for="safeMarginMm">&#1054;&#1090;&#1089;&#1090;&#1091;&#1087; &#1086;&#1090; &#1082;&#1088;&#1072;&#1103; &#1074;&#1085;&#1091;&#1090;&#1088;&#1100;, &#1084;&#1084;</label>
+                <button class="help-button" type="button" data-help-title="&#1054;&#1090;&#1089;&#1090;&#1091;&#1087; &#1086;&#1090; &#1082;&#1088;&#1072;&#1103;" data-help-body="&#1052;&#1080;&#1085;&#1080;&#1084;&#1072;&#1083;&#1100;&#1085;&#1072;&#1103; &#1076;&#1080;&#1089;&#1090;&#1072;&#1085;&#1094;&#1080;&#1103; &#1086;&#1090; &#1083;&#1080;&#1085;&#1080;&#1080; &#1088;&#1077;&#1079;&#1072; &#1076;&#1086; &#1074;&#1072;&#1078;&#1085;&#1086;&#1075;&#1086; &#1090;&#1077;&#1082;&#1089;&#1090;&#1072;, &#1083;&#1086;&#1075;&#1086;&#1090;&#1080;&#1087;&#1072; &#1080;&#1083;&#1080; &#1082;&#1086;&#1076;&#1072;. &#1044;&#1083;&#1103; &#1074;&#1080;&#1079;&#1080;&#1090;&#1086;&#1082; &#1095;&#1072;&#1089;&#1090;&#1086; 0.3-1 &#1084;&#1084;, &#1076;&#1083;&#1103; &#1083;&#1080;&#1089;&#1090;&#1086;&#1074;&#1086;&#1081; &#1087;&#1077;&#1095;&#1072;&#1090;&#1080; 3-5 &#1084;&#1084;.">?</button>
+              </div>
+              <input id="safeMarginMm" name="safeMarginMm" type="number" step="0.1" value="3">
+              <p class="hint">&#1069;&#1090;&#1086; &#1085;&#1077; bleed: &#1101;&#1090;&#1086; &#1079;&#1072;&#1097;&#1080;&#1090;&#1085;&#1072;&#1103; &#1079;&#1086;&#1085;&#1072; &#1074;&#1085;&#1091;&#1090;&#1088;&#1080; &#1084;&#1072;&#1082;&#1077;&#1090;&#1072;.</p>
+            </div>
+          </div>
           <div class="row">
             <div>
               <div class="field-head">
@@ -773,6 +826,54 @@ export function newProfilePage(error?: string): string {
       </dialog>
     </section>
     <script>
+      const profilePresetData = {
+        digital: {
+          name: '\u0426\u0438\u0444\u0440\u0430 / \u043E\u0444\u0441\u0435\u0442',
+          description: '\u041E\u0431\u0449\u0438\u0439 \u043F\u0440\u043E\u0444\u0438\u043B\u044C \u0434\u043B\u044F \u043B\u0438\u0441\u0442\u043E\u0432\u043E\u0439 \u043F\u0435\u0447\u0430\u0442\u0438: CMYK, bleed 3 mm, safe 3 mm, 250 DPI.',
+          pageWidthMm: '', pageHeightMm: '', pageToleranceMm: '1', bleedMm: '3', safeMarginMm: '3', minDpi: '250',
+          maxSpotColors: '', maxTotalInkPercent: '300', dielineSpotNames: 'Dieline,DieCut,Cut', cutContourSpotNames: 'CutContour,KissCut,ThruCut',
+          forbidRgb: true, mustEmbedFonts: true, enableDieline: false, enableCutContour: false
+        },
+        flexo: {
+          name: '\u0424\u043B\u0435\u043A\u0441\u043E \u044D\u0442\u0438\u043A\u0435\u0442\u043A\u0430',
+          description: '\u0424\u043B\u0435\u043A\u0441\u043E-\u043F\u0440\u043E\u0444\u0438\u043B\u044C \u0434\u043B\u044F \u044D\u0442\u0438\u043A\u0435\u0442\u043E\u043A: Dieline, spot colors, TAC 280%.',
+          pageWidthMm: '', pageHeightMm: '', pageToleranceMm: '1', bleedMm: '2', safeMarginMm: '2', minDpi: '250',
+          maxSpotColors: '8', maxTotalInkPercent: '280', dielineSpotNames: 'Dieline,DieCut,Cut', cutContourSpotNames: 'CutContour,KissCut,ThruCut',
+          forbidRgb: true, mustEmbedFonts: true, enableDieline: true, enableCutContour: false
+        },
+        businessCard: {
+          name: '\u0412\u0438\u0437\u0438\u0442\u043A\u0430 90 x 50',
+          description: '\u0412\u0438\u0437\u0438\u0442\u043A\u0430 \u0441 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u043E\u0439 \u0444\u043E\u0440\u043C\u0430\u0442\u0430 90 x 50 mm \u0438 \u043E\u0442\u0441\u0442\u0443\u043F\u0430 \u043E\u0442 \u043A\u0440\u0430\u044F \u0432\u043D\u0443\u0442\u0440\u044C 1 mm.',
+          pageWidthMm: '90', pageHeightMm: '50', pageToleranceMm: '1', bleedMm: '', safeMarginMm: '1', minDpi: '300',
+          maxSpotColors: '', maxTotalInkPercent: '', dielineSpotNames: 'Dieline,DieCut,Cut', cutContourSpotNames: 'CutContour,KissCut,ThruCut',
+          forbidRgb: true, mustEmbedFonts: true, enableDieline: false, enableCutContour: false
+        },
+        plotter: {
+          name: '\u041F\u043B\u043E\u0442\u0442\u0435\u0440 / \u0441\u0442\u0438\u043A\u0435\u0440',
+          description: '\u041D\u0430\u043A\u043B\u0435\u0439\u043A\u0438 \u0438 \u0441\u0442\u0438\u043A\u0435\u0440\u044B \u0441 \u043E\u0431\u044F\u0437\u0430\u0442\u0435\u043B\u044C\u043D\u044B\u043C CutContour.',
+          pageWidthMm: '', pageHeightMm: '', pageToleranceMm: '1', bleedMm: '2', safeMarginMm: '2', minDpi: '250',
+          maxSpotColors: '', maxTotalInkPercent: '280', dielineSpotNames: 'Dieline,DieCut,Cut', cutContourSpotNames: 'CutContour,KissCut,ThruCut',
+          forbidRgb: true, mustEmbedFonts: true, enableDieline: false, enableCutContour: true
+        }
+      };
+      function setProfileField(id, value) {
+        const field = document.getElementById(id);
+        if (field) field.value = value ?? '';
+      }
+      function setProfileCheck(id, value) {
+        const field = document.getElementById(id);
+        if (field) field.checked = Boolean(value);
+      }
+      document.querySelectorAll('[data-profile-preset]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const preset = profilePresetData[button.dataset.profilePreset || ''];
+          if (!preset) return;
+          Object.entries(preset).forEach(([key, value]) => {
+            if (typeof value === 'boolean') setProfileCheck(key, value);
+            else setProfileField(key === 'name' ? 'profile-name' : key === 'description' ? 'profile-description' : key, value);
+          });
+        });
+      });
       const helpDialog = document.getElementById('field-help');
       const helpTitle = document.getElementById('field-help-title');
       const helpBody = document.getElementById('field-help-body');

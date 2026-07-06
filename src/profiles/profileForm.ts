@@ -19,7 +19,11 @@ const optionalText = z.preprocess(
 const formSchema = z.object({
   name: z.string().min(2),
   description: optionalText,
+  pageWidthMm: optionalNumber.pipe(z.number().min(1).optional()),
+  pageHeightMm: optionalNumber.pipe(z.number().min(1).optional()),
+  pageToleranceMm: optionalNumber.pipe(z.number().min(0).optional()),
   bleedMm: optionalNumber.pipe(z.number().min(0).optional()),
+  safeMarginMm: optionalNumber.pipe(z.number().min(0).optional()),
   forbidRgb: z.union([z.literal('on'), z.literal('true')]).optional(),
   minDpi: optionalInt.pipe(z.number().int().min(1).optional()),
   mustEmbedFonts: z.union([z.literal('on'), z.literal('true')]).optional(),
@@ -58,7 +62,16 @@ export function buildProfileFromForm(input: Record<string, unknown>): { slug: st
     name: form.name,
     description: form.description,
     type: 'custom_print_profile',
+    page:
+      typeof form.pageWidthMm === 'number' && typeof form.pageHeightMm === 'number'
+        ? {
+            widthMm: form.pageWidthMm,
+            heightMm: form.pageHeightMm,
+            toleranceMm: typeof form.pageToleranceMm === 'number' ? form.pageToleranceMm : 1
+          }
+        : undefined,
     bleed: typeof form.bleedMm === 'number' ? { requiredMm: form.bleedMm } : undefined,
+    safeMargin: typeof form.safeMarginMm === 'number' ? { requiredMm: form.safeMarginMm } : undefined,
     colors: {
       forbidRgb: Boolean(form.forbidRgb),
       maxSpotColors: form.maxSpotColors,

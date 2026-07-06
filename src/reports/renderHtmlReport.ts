@@ -396,6 +396,25 @@ function renderShareBoxWithRetention(options: HtmlReportOptions): string {
   </section>`;
 }
 
+function renderReportToolbar(report: PreflightReport, issueCount: number): string {
+  return `<section class="report-toolbar" aria-label="Фильтры отчета">
+    <div>
+      <strong>Замечания: ${issueCount}</strong>
+      <p class="muted">Фильтруйте список по критичности или рабочему статусу.</p>
+    </div>
+    <div class="report-filter-buttons">
+      <button type="button" class="report-filter-button active" data-report-filter="all">Все</button>
+      <button type="button" class="report-filter-button" data-report-filter="severity:error">Ошибки ${report.summary.errors}</button>
+      <button type="button" class="report-filter-button" data-report-filter="severity:warning">Предупреждения ${report.summary.warnings}</button>
+      <button type="button" class="report-filter-button" data-report-filter="workflow:todo">Надо сделать</button>
+      <button type="button" class="report-filter-button" data-report-filter="workflow:in_progress">В процессе</button>
+      <button type="button" class="report-filter-button" data-report-filter="workflow:done">Сделано</button>
+      <button type="button" class="report-filter-button" data-report-filter="workflow:needs_help">Требуется помощь</button>
+    </div>
+    <p class="muted" id="report-filter-empty" hidden>По этому фильтру замечаний нет.</p>
+  </section>`;
+}
+
 export function renderHtmlReport(report: PreflightReport, optionsOrPreviewUrl?: HtmlReportOptions | string): string {
   const options: HtmlReportOptions =
     typeof optionsOrPreviewUrl === 'string' ? { previewUrl: optionsOrPreviewUrl } : (optionsOrPreviewUrl ?? {});
@@ -405,7 +424,7 @@ export function renderHtmlReport(report: PreflightReport, optionsOrPreviewUrl?: 
     .filter((displayIssue) => displayIssue.issue.code === 'LOW_IMAGE_DPI')
     .map(
       (displayIssue) => `
-        <article id="issue-${displayIssue.number}" class="issue warning ${issueWorkflowClass(displayIssue, options)}">
+        <article id="issue-${displayIssue.number}" class="issue warning ${issueWorkflowClass(displayIssue, options)}" data-report-issue data-severity="warning" data-workflow-status="${escapeHtml(options.issueStatuses?.[displayIssue.issueKey] ?? 'todo')}">
           <div class="issue-head">
             <strong class="issue-title"><span class="issue-number">${displayIssue.number}</span>${escapeHtml(displayIssue.title)}</strong>
             <span>изображение</span>
@@ -420,7 +439,7 @@ export function renderHtmlReport(report: PreflightReport, optionsOrPreviewUrl?: 
     .filter((displayIssue) => displayIssue.issue.code !== 'LOW_IMAGE_DPI')
     .map(
       (displayIssue) => `
-        <article id="issue-${displayIssue.number}" class="issue ${issueClass(displayIssue.issue.severity)} ${issueWorkflowClass(displayIssue, options)}">
+        <article id="issue-${displayIssue.number}" class="issue ${issueClass(displayIssue.issue.severity)} ${issueWorkflowClass(displayIssue, options)}" data-report-issue data-severity="${escapeHtml(displayIssue.issue.severity)}" data-workflow-status="${escapeHtml(options.issueStatuses?.[displayIssue.issueKey] ?? 'todo')}">
           <div class="issue-head">
             <strong class="issue-title"><span class="issue-number">${displayIssue.number}</span>${escapeHtml(displayIssue.title)}</strong>
             <span>${escapeHtml(displayIssue.issue.severity)}</span>
@@ -474,6 +493,14 @@ export function renderHtmlReport(report: PreflightReport, optionsOrPreviewUrl?: 
     .share-copy-button { min-height:38px; border:1px solid var(--accent); border-radius:8px; background:var(--accent); color:#fff; padding:8px 12px; font:inherit; font-weight:700; cursor:pointer; }
     .share-copy-button:hover { filter:brightness(.96); }
     .share-copy-button.copied { background:var(--ok); border-color:var(--ok); }
+    .report-toolbar { position:sticky; top:0; z-index:5; border:1px solid var(--line); border-radius:8px; background:rgba(255,255,255,.96); padding:14px; margin:18px 0; backdrop-filter:saturate(180%) blur(14px); }
+    .report-toolbar strong { display:block; margin-bottom:2px; }
+    .report-toolbar p { margin:0; }
+    .report-filter-buttons { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+    .report-filter-button { border:1px solid var(--line); border-radius:999px; background:#fff; color:var(--ink); padding:7px 10px; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
+    .report-filter-button:hover { border-color:var(--accent); }
+    .report-filter-button.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+    .issue.filtered-out { display:none; }
     .issue.workflow-todo { background:#fffaf0; }
     .issue.workflow-in_progress { background:#eef5ff; }
     .issue.workflow-done { background:#f0fff4; opacity:.82; }
@@ -499,7 +526,7 @@ export function renderHtmlReport(report: PreflightReport, optionsOrPreviewUrl?: 
     th { background:#f5f5f7; color:var(--muted); font-size:13px; font-weight:650; }
     .chips { display:flex; flex-wrap:wrap; gap:6px; }
     .chip { border:1px solid var(--line); border-radius:999px; padding:4px 8px; background:var(--soft); }
-    @media (max-width:720px) { .page { width:auto; margin:0; padding:18px; } .page-grid, .image-grid, .image-card, .rgb-page-grid, .rgb-grid, .rgb-card, .share-link-row { grid-template-columns:1fr; } .thumb { width:100%; } }
+    @media (max-width:720px) { .page { width:auto; margin:0; padding:18px; } .page-grid, .image-grid, .image-card, .rgb-page-grid, .rgb-grid, .rgb-card, .share-link-row { grid-template-columns:1fr; } .thumb { width:100%; } .report-toolbar { position:static; } }
     @media print {
       body { background:#fff; }
       .page { width:auto; min-height:auto; margin:0; padding:12mm; box-shadow:none; }
@@ -528,6 +555,7 @@ export function renderHtmlReport(report: PreflightReport, optionsOrPreviewUrl?: 
     </section>
 
     ${renderShareBoxWithRetention(options)}
+    ${renderReportToolbar(report, displayIssues.length)}
 
     ${renderPreview(previewUrl)}
     ${renderPageBreakdown(report, displayIssues, previewUrl)}
@@ -572,6 +600,33 @@ export function renderHtmlReport(report: PreflightReport, optionsOrPreviewUrl?: 
       button.addEventListener('click', () => copyReportLink(button));
     });
 
+    let activeReportFilter = 'all';
+    function issueMatchesFilter(issue, filter) {
+      if (filter === 'all') return true;
+      const [kind, value] = filter.split(':');
+      if (kind === 'severity') return issue.dataset.severity === value;
+      if (kind === 'workflow') return issue.dataset.workflowStatus === value;
+      return true;
+    }
+    function applyReportFilter(filter) {
+      activeReportFilter = filter;
+      const issues = [...document.querySelectorAll('[data-report-issue]')];
+      let visible = 0;
+      issues.forEach((issue) => {
+        const show = issueMatchesFilter(issue, filter);
+        issue.classList.toggle('filtered-out', !show);
+        if (show) visible += 1;
+      });
+      document.querySelectorAll('[data-report-filter]').forEach((button) => {
+        button.classList.toggle('active', button.dataset.reportFilter === filter);
+      });
+      const empty = document.getElementById('report-filter-empty');
+      if (empty) empty.hidden = visible > 0;
+    }
+    document.querySelectorAll('[data-report-filter]').forEach((button) => {
+      button.addEventListener('click', () => applyReportFilter(button.dataset.reportFilter || 'all'));
+    });
+
     const workflowClasses = ['workflow-todo', 'workflow-in_progress', 'workflow-done', 'workflow-needs_help'];
     document.querySelectorAll('[data-issue-status-control]').forEach((control) => {
       const endpoint = control.dataset.endpoint;
@@ -594,7 +649,9 @@ export function renderHtmlReport(report: PreflightReport, optionsOrPreviewUrl?: 
             buttons.forEach((item) => item.classList.toggle('active', item === button));
             issueCard?.classList.remove(...workflowClasses);
             issueCard?.classList.add('workflow-' + status);
+            if (issueCard) issueCard.dataset.workflowStatus = status;
             control.dataset.currentStatus = status;
+            applyReportFilter(activeReportFilter);
           } catch {
             alert('Не удалось сохранить статус. Попробуйте еще раз.');
           } finally {

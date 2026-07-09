@@ -182,6 +182,37 @@ describe('localized routes', () => {
     });
   });
 
+  it('imports profile JSON wrapped in a config object', async () => {
+    state.profileFindUnique.mockResolvedValue(null);
+    const app = await buildApp();
+    const body = multipartBody([
+      {
+        name: 'file',
+        filename: 'profile.json',
+        contentType: 'application/json',
+        value: JSON.stringify({
+          config: { id: 'wrapped-profile', name: 'Wrapped profile', description: 'Wrapped description' }
+        })
+      }
+    ]);
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/profiles/import?lang=en',
+      headers: { 'content-type': body.contentType },
+      payload: body.payload
+    });
+    await app.close();
+
+    expect(response.statusCode).toBe(302);
+    expect(response.headers.location).toBe('/profiles/wrapped-profile?lang=en');
+    expect(state.createdProfiles[0].config).toMatchObject({
+      id: 'wrapped-profile',
+      name: 'Wrapped profile',
+      locales: { en: { name: 'Wrapped profile', description: 'Wrapped description' } }
+    });
+  });
+
   it('updates profile translation metadata in one profile record', async () => {
     state.profileFindUnique.mockResolvedValue({
       id: 'profile-1',

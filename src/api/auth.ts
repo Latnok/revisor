@@ -91,27 +91,35 @@ function hasValidSession(request: FastifyRequest): boolean {
   }
 }
 
+function firstHeader(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function forwardedHostCandidates(request: FastifyRequest): string[] {
+  const hosts = [
+    firstHeader(request.headers.host),
+    firstHeader(request.headers['x-forwarded-host'])?.split(',')[0]?.trim(),
+    request.hostname
+  ].filter((value): value is string => Boolean(value));
+  return [...new Set(hosts)];
+}
+
 function hasSameOrigin(request: FastifyRequest): boolean {
-  const origin = request.headers.origin;
+  const origin = firstHeader(request.headers.origin);
   if (!origin) return true;
 
   try {
     const originUrl = new URL(origin);
-    const hostUrl = new URL(`http://${request.headers.host ?? ''}`);
-    const sameHost = originUrl.host === hostUrl.host;
     const loopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
-    const localHost = loopbackHosts.has(hostUrl.hostname);
-    const sameLoopback =
-      loopbackHosts.has(originUrl.hostname) &&
-      loopbackHosts.has(hostUrl.hostname);
-    return sameHost || sameLoopback || localHost;
-  } catch {
-    try {
-      const hostUrl = new URL(`http://${request.headers.host ?? ''}`);
-      return new Set(['localhost', '127.0.0.1', '[::1]']).has(hostUrl.hostname);
-    } catch {
-      return false;
+    for (const host of forwardedHostCandidates(request)) {
+      const hostUrl = new URL(`${request.protocol ?? 'http'}://${host}`);
+      const sameHost = originUrl.host === hostUrl.host;
+      const sameLoopback = loopbackHosts.has(originUrl.hostname) && loopbackHosts.has(hostUrl.hostname);
+      if (sameHost || sameLoopback) return true;
     }
+    return false;
+  } catch {
+    return false;
   }
 }
 

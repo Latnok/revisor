@@ -71,7 +71,13 @@ function parseImportedProfileConfig(value: string): Record<string, unknown> {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error('Profile JSON must be an object');
   }
-  const config = parsed as Record<string, unknown>;
+  const root = parsed as Record<string, unknown>;
+  const config =
+    asRecord(root.config).name || asRecord(root.config).locales
+      ? asRecord(root.config)
+      : asRecord(root.profile).name || asRecord(root.profile).locales
+        ? asRecord(root.profile)
+        : root;
   if (typeof config.name !== 'string' || config.name.trim().length < 2) {
     throw new Error('Profile JSON must contain a name');
   }

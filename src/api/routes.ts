@@ -490,7 +490,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       return reply.redirect(`/profiles/${profile.id}?lang=${locale}`);
     } catch (error) {
       reply.code(400).type('text/html; charset=utf-8');
-      return newProfilePage(error instanceof Error ? error.message : 'Не удалось сохранить профиль', locale, request.url);
+      return newProfilePage(error instanceof Error ? error.message : locale === 'en' ? 'Could not save profile' : 'Не удалось сохранить профиль', locale, request.url);
     }
   });
 
@@ -535,7 +535,10 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       return reply.redirect(`/profiles/${profile.id}?lang=${locale}`);
     } catch (error) {
       reply.code(400).type('text/html; charset=utf-8');
-      return profilesPage(await listProfiles(), locale, request.url) + `<script>alert(${JSON.stringify(error instanceof Error ? error.message : 'Не удалось загрузить профиль')});</script>`;
+      return (
+        profilesPage(await listProfiles(), locale, request.url) +
+        `<script>alert(${JSON.stringify(error instanceof Error ? error.message : locale === 'en' ? 'Could not import profile' : 'Не удалось загрузить профиль')});</script>`
+      );
     }
   });
 

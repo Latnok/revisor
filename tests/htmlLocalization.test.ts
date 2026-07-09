@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { jobStatusPage, newProfilePage, processingLogsPage, profilesPage, uploadPage } from '../src/api/html.js';
+
+const profile = {
+  id: 'digital',
+  name: 'Цифровая печать',
+  description: 'Fallback',
+  isBuiltin: true,
+  config: {
+    locales: {
+      ru: { name: 'Цифровая печать', description: 'Профиль для цифровой печати' },
+      en: { name: 'Digital print', description: 'Profile for digital print' }
+    },
+    type: 'digital',
+    colors: { forbidRgb: true },
+    images: { minDpi: 250 }
+  }
+};
+
+describe('localized html pages', () => {
+  it('renders the upload page in English', () => {
+    const html = uploadPage([profile], 'en', '/?lang=en');
+
+    expect(html).toContain('<html lang="en">');
+    expect(html).toContain('Automatic');
+    expect(html).toContain('Upload artwork');
+    expect(html).toContain('Digital print');
+    expect(html).toContain('Start check');
+  });
+
+  it('renders profile import and creation UI in English', () => {
+    const listHtml = profilesPage([profile], 'en', '/profiles?lang=en');
+    const formHtml = newProfilePage(undefined, 'en', '/profiles/new?lang=en');
+
+    expect(listHtml).toContain('Import profile from JSON');
+    expect(listHtml).toContain('/profiles/import?lang=en');
+    expect(formHtml).toContain('New print profile');
+    expect(formHtml).toContain('Maximum CMYK total ink');
+    expect(formHtml).toContain('/profiles?lang=en');
+  });
+
+  it('renders logs and job status in English', () => {
+    const logsHtml = processingLogsPage([], 'en', '/logs?lang=en');
+    const statusHtml = jobStatusPage({ id: 'job-1', status: 'queued' }, 'en', '/jobs/job-1?lang=en');
+
+    expect(logsHtml).toContain('File processing logs');
+    expect(logsHtml).toContain('No logs yet.');
+    expect(statusHtml).toContain('Checking PDF');
+    expect(statusHtml).toContain('Job is waiting in the worker queue');
+    expect(statusHtml).toContain('Open report now');
+  });
+});

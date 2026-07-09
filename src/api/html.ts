@@ -488,6 +488,96 @@ export function layout(title: string, body: string, locale: Locale = 'ru', curre
 
 export function uploadPage(profiles: ProfileView[], locale: Locale = 'ru', currentUrl = '/'): string {
   const t = UI[locale];
+  const uploadText =
+    locale === 'en'
+      ? {
+          pageTitle: 'PDF preflight for print',
+          heroTitleStart: 'Automatic',
+          heroTitleAccent: 'preflight checks',
+          heroTitleEnd: 'before print',
+          lead:
+            'Check more than 150 layout parameters in seconds. Errors, warnings, and recommendations are collected into a clear report for prepress, managers, and clients.',
+          uploadFile: 'Upload file',
+          configureProfiles: 'Configure profiles',
+          noInstall: 'No installation',
+          confidential: 'Confidential',
+          cardTitle: 'Upload artwork',
+          cardHelp: 'Choose a PDF and a check profile. The result appears after the file is analyzed.',
+          dropTitle: 'Drop PDF here',
+          dropHelp: 'or choose a file from your computer',
+          noFile: 'No file selected',
+          profileLabel: 'Print profile',
+          summaryName: 'Check profile',
+          summaryType: 'Choose a profile',
+          summaryDescription: 'Key profile parameters will appear here.',
+          retentionLabel: 'Report access period',
+          retentionDays: 'days',
+          retentionHint: 'The unique report link will work only for the selected period.',
+          submit: 'Start check',
+          submitting: 'Uploading PDF...',
+          checksTitle: 'What we check',
+          features: [
+            ['C', 'Color and profile', 'CMYK, RGB, Pantone, ICC profiles.'],
+            ['Aa', 'Text and fonts', 'Fonts, sizes, reversed text, overprint.'],
+            ['□', 'Bleed and margins', 'Bleed, trim, safe zone, artwork size.'],
+            ['▧', 'Images', 'Resolution, color models, compression.'],
+            ['≡', 'Technical parameters', 'Lines, barcodes, variable data.'],
+            ['✓', 'Final check', 'All key parameters for clean print production.']
+          ],
+          workflowTitle: 'How the check works',
+          workflow: [
+            ['Upload file', 'Drag a file here or choose it from your computer.'],
+            ['AI checks artwork', 'The system analyzes more than 150 parameters.'],
+            ['Get the result', 'Errors, warnings, and recommendations.'],
+            ['Share the report', 'HTML/JSON report with descriptions and examples.']
+          ],
+          fallbackDescription: 'No description provided.',
+          customChecks: 'Custom checks'
+        }
+      : {
+          pageTitle: 'Проверка PDF для печати',
+          heroTitleStart: 'Автоматическая',
+          heroTitleAccent: 'проверка макетов',
+          heroTitleEnd: 'перед печатью',
+          lead:
+            'Проверяем более 150 параметров макета за секунды. Ошибки, предупреждения и рекомендации собраны в понятный отчет для препресса, менеджера и клиента.',
+          uploadFile: 'Загрузить файл',
+          configureProfiles: 'Настроить профили',
+          noInstall: 'Без установки',
+          confidential: 'Конфиденциально',
+          cardTitle: 'Загрузить макет',
+          cardHelp: 'Выберите PDF и профиль проверки. Результат появится только после анализа файла.',
+          dropTitle: 'Перетащите PDF сюда',
+          dropHelp: 'или выберите файл на компьютере',
+          noFile: 'Файл не выбран',
+          profileLabel: 'Профиль типографии',
+          summaryName: 'Профиль проверки',
+          summaryType: 'Выберите профиль',
+          summaryDescription: 'Ключевые параметры профиля появятся здесь.',
+          retentionLabel: 'Срок доступа к отчету',
+          retentionDays: 'дней',
+          retentionHint: 'Уникальная ссылка на отчет будет работать только выбранный срок.',
+          submit: 'Запустить проверку',
+          submitting: 'Загружаем PDF...',
+          checksTitle: 'Что мы проверяем',
+          features: [
+            ['C', 'Цвет и профиль', 'CMYK, RGB, Pantone, профили ICC.'],
+            ['Aa', 'Текст и шрифты', 'Шрифты, кегли, выворотка, оверпринт.'],
+            ['□', 'Вылеты и поля', 'Bleed, trim, safe zone, размер макета.'],
+            ['▧', 'Изображения', 'Разрешение, цветовые модели, сжатие.'],
+            ['≡', 'Технические параметры', 'Линии, штрихкоды, переменные данные.'],
+            ['✓', 'Финальная проверка', 'Все параметры для безупречной печати.']
+          ],
+          workflowTitle: 'Как проходит проверка',
+          workflow: [
+            ['Загрузите файл', 'Просто перетащите файл или выберите на компьютере.'],
+            ['AI проверит макет', 'Система анализирует более 150 параметров.'],
+            ['Получите результат', 'Ошибки, предупреждения и рекомендации.'],
+            ['Поделитесь отчетом', 'Отчет в HTML/JSON с описанием и примерами.']
+          ],
+          fallbackDescription: 'Описание не задано.',
+          customChecks: 'Custom checks'
+        };
   const visibleProfiles = profiles.filter((profile) => profileLocaleText(profile, locale).hasLocale || !asRecord(profile.config).locales);
   const options = visibleProfiles
     .map((profile) => `<option value="${escapeHtml(profile.id)}">${escapeHtml(profileLocaleText(profile, locale).name)}</option>`)
@@ -495,23 +585,23 @@ export function uploadPage(profiles: ProfileView[], locale: Locale = 'ru', curre
   const profileData = Object.fromEntries(visibleProfiles.map((profile) => [profile.id, profileUiSummary(profile, locale)]));
 
   return layout(
-    'Проверка PDF для печати',
+    uploadText.pageTitle,
     `<section class="intro workbench">
       <div>
         <span class="eyebrow">AI-preflight</span>
-        <h1>Автоматическая <span class="gradient-text">проверка макетов</span> перед печатью</h1>
-        <p class="lead">Проверяем более 150 параметров макета за секунды. Ошибки, предупреждения и рекомендации собраны в понятный отчет для препресса, менеджера и клиента.</p>
+        <h1>${escapeHtml(uploadText.heroTitleStart)} <span class="gradient-text">${escapeHtml(uploadText.heroTitleAccent)}</span> ${escapeHtml(uploadText.heroTitleEnd)}</h1>
+        <p class="lead">${escapeHtml(uploadText.lead)}</p>
         <div class="hero-actions">
           <a class="button" href="#upload">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4-4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            Загрузить файл
+            ${escapeHtml(uploadText.uploadFile)}
           </a>
-          <a class="button secondary" href="/profiles">Настроить профили</a>
+          <a class="button secondary" href="/profiles?lang=${locale}">${escapeHtml(uploadText.configureProfiles)}</a>
         </div>
         <div class="trust-row">
           <span>PDF, AI, PSD, INDD</span>
-          <span>Без установки</span>
-          <span>Конфиденциально</span>
+          <span>${escapeHtml(uploadText.noInstall)}</span>
+          <span>${escapeHtml(uploadText.confidential)}</span>
         </div>
       </div>
       <div class="hero-stack">
@@ -519,91 +609,72 @@ export function uploadPage(profiles: ProfileView[], locale: Locale = 'ru', curre
           <img src="/assets/brand-logo.png" alt="pre-press.pro">
         </div>
         <section class="upload-card" id="upload">
-          <h2>Загрузить макет</h2>
-          <p class="muted">Выберите PDF и профиль проверки. Результат появится только после анализа файла.</p>
+          <h2>${escapeHtml(uploadText.cardTitle)}</h2>
+          <p class="muted">${escapeHtml(uploadText.cardHelp)}</p>
           <form id="upload-form" action="/jobs" method="post" enctype="multipart/form-data">
             <input type="hidden" name="language" value="${locale}">
             <label class="drop-zone" for="file" data-drop-zone>
               <span class="drop-zone-icon" aria-hidden="true">PDF</span>
-              <strong>&#1055;&#1077;&#1088;&#1077;&#1090;&#1072;&#1097;&#1080;&#1090;&#1077; PDF &#1089;&#1102;&#1076;&#1072;</strong>
-              <span>&#1080;&#1083;&#1080; &#1074;&#1099;&#1073;&#1077;&#1088;&#1080;&#1090;&#1077; &#1092;&#1072;&#1081;&#1083; &#1085;&#1072; &#1082;&#1086;&#1084;&#1087;&#1100;&#1102;&#1090;&#1077;&#1088;&#1077;</span>
-              <span class="file-name" id="selectedFileName">&#1060;&#1072;&#1081;&#1083; &#1085;&#1077; &#1074;&#1099;&#1073;&#1088;&#1072;&#1085;</span>
+              <strong>${escapeHtml(uploadText.dropTitle)}</strong>
+              <span>${escapeHtml(uploadText.dropHelp)}</span>
+              <span class="file-name" id="selectedFileName">${escapeHtml(uploadText.noFile)}</span>
             </label>
             <input class="file-input-hidden" id="file" name="file" type="file" accept="application/pdf,.pdf" required>
-            <label for="profileId">Профиль типографии</label>
+            <label for="profileId">${escapeHtml(uploadText.profileLabel)}</label>
             <select id="profileId" name="profileId" required>${options}</select>
             <aside class="profile-summary" id="profileSummary" aria-live="polite">
               <div class="profile-summary-head">
                 <div>
-                  <h3 id="profileSummaryName">&#1055;&#1088;&#1086;&#1092;&#1080;&#1083;&#1100; &#1087;&#1088;&#1086;&#1074;&#1077;&#1088;&#1082;&#1080;</h3>
-                  <div class="profile-type" id="profileSummaryType">&#1042;&#1099;&#1073;&#1077;&#1088;&#1080;&#1090;&#1077; &#1087;&#1088;&#1086;&#1092;&#1080;&#1083;&#1100;</div>
+                  <h3 id="profileSummaryName">${escapeHtml(uploadText.summaryName)}</h3>
+                  <div class="profile-type" id="profileSummaryType">${escapeHtml(uploadText.summaryType)}</div>
                 </div>
               </div>
-              <p class="muted" id="profileSummaryDescription">&#1050;&#1083;&#1102;&#1095;&#1077;&#1074;&#1099;&#1077; &#1087;&#1072;&#1088;&#1072;&#1084;&#1077;&#1090;&#1088;&#1099; &#1087;&#1088;&#1086;&#1092;&#1080;&#1083;&#1103; &#1087;&#1086;&#1103;&#1074;&#1103;&#1090;&#1089;&#1103; &#1079;&#1076;&#1077;&#1089;&#1100;.</p>
+              <p class="muted" id="profileSummaryDescription">${escapeHtml(uploadText.summaryDescription)}</p>
               <div class="profile-summary-grid" id="profileSummaryValues"></div>
               <div class="summary-checks" id="profileSummaryChecks"></div>
             </aside>
             <div class="retention-control">
               <div class="retention-head">
-                <label for="reportRetentionDays">&#1057;&#1088;&#1086;&#1082; &#1076;&#1086;&#1089;&#1090;&#1091;&#1087;&#1072; &#1082; &#1086;&#1090;&#1095;&#1077;&#1090;&#1091;</label>
-                <span class="retention-value" id="reportRetentionDaysValue">3 &#1089;&#1091;&#1090;&#1086;&#1082;</span>
+                <label for="reportRetentionDays">${escapeHtml(uploadText.retentionLabel)}</label>
+                <span class="retention-value" id="reportRetentionDaysValue">3 ${escapeHtml(locale === 'en' ? uploadText.retentionDays : 'суток')}</span>
               </div>
               <input class="retention-range" id="reportRetentionDays" name="reportRetentionDays" type="range" min="1" max="7" step="1" value="3" required>
-              <div class="retention-scale" aria-hidden="true"><span>1</span><span>3</span><span>5</span><span>7 &#1076;&#1085;&#1077;&#1081;</span></div>
+              <div class="retention-scale" aria-hidden="true"><span>1</span><span>3</span><span>5</span><span>7 ${escapeHtml(uploadText.retentionDays)}</span></div>
             </div>
-            <p class="hint">Уникальная ссылка на отчет будет работать только выбранный срок.</p>
+            <p class="hint">${escapeHtml(uploadText.retentionHint)}</p>
             <p><button id="upload-button" type="submit">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4-4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              Запустить проверку
+              ${escapeHtml(uploadText.submit)}
             </button></p>
           </form>
         </section>
       </div>
     </section>
 
-    <h2 class="checks-title">Что мы проверяем</h2>
+    <h2 class="checks-title">${escapeHtml(uploadText.checksTitle)}</h2>
     <section class="band">
       <div class="feature-grid">
-        <article class="feature">
-          <span class="feature-icon" aria-hidden="true">C</span>
-          <strong>Цвет и профиль</strong>
-          <p>CMYK, RGB, Pantone, профили ICC.</p>
-        </article>
-        <article class="feature">
-          <span class="feature-icon" aria-hidden="true">Aa</span>
-          <strong>Текст и шрифты</strong>
-          <p>Шрифты, кегли, выворотка, оверпринт.</p>
-        </article>
-        <article class="feature">
-          <span class="feature-icon" aria-hidden="true">□</span>
-          <strong>Вылеты и поля</strong>
-          <p>Bleed, trim, safe zone, размер макета.</p>
-        </article>
-        <article class="feature">
-          <span class="feature-icon" aria-hidden="true">▧</span>
-          <strong>Изображения</strong>
-          <p>Разрешение, цветовые модели, сжатие.</p>
-        </article>
-        <article class="feature">
-          <span class="feature-icon" aria-hidden="true">≡</span>
-          <strong>Технические параметры</strong>
-          <p>Линии, штрихкоды, переменные данные.</p>
-        </article>
-        <article class="feature">
-          <span class="feature-icon" aria-hidden="true">✓</span>
-          <strong>Финальная проверка</strong>
-          <p>Все параметры для безупречной печати.</p>
-        </article>
+        ${uploadText.features
+          .map(
+            ([icon, title, description]) => `<article class="feature">
+          <span class="feature-icon" aria-hidden="true">${escapeHtml(icon)}</span>
+          <strong>${escapeHtml(title)}</strong>
+          <p>${escapeHtml(description)}</p>
+        </article>`
+          )
+          .join('')}
       </div>
     </section>
 
     <section class="workflow-band">
-      <h2>Как проходит проверка</h2>
+      <h2>${escapeHtml(uploadText.workflowTitle)}</h2>
       <div class="workflow">
-        <div class="workflow-step"><span class="workflow-icon" aria-hidden="true">1</span><strong>Загрузите файл</strong><span class="muted">Просто перетащите файл или выберите на компьютере.</span></div>
-        <div class="workflow-step"><span class="workflow-icon" aria-hidden="true">2</span><strong>AI проверит макет</strong><span class="muted">Система анализирует более 150 параметров.</span></div>
-        <div class="workflow-step"><span class="workflow-icon" aria-hidden="true">3</span><strong>Получите результат</strong><span class="muted">Ошибки, предупреждения и рекомендации.</span></div>
-        <div class="workflow-step"><span class="workflow-icon" aria-hidden="true">4</span><strong>Скачайте отчет</strong><span class="muted">Отчет в HTML/JSON с описанием и примерами.</span></div>
+        ${uploadText.workflow
+          .map(
+            ([title, description], index) =>
+              `<div class="workflow-step"><span class="workflow-icon" aria-hidden="true">${index + 1}</span><strong>${escapeHtml(title)}</strong><span class="muted">${escapeHtml(description)}</span></div>`
+          )
+          .join('')}
       </div>
     </section>
 
@@ -621,8 +692,36 @@ export function uploadPage(profiles: ProfileView[], locale: Locale = 'ru', curre
       const profileSummaryValues = document.getElementById('profileSummaryValues');
       const profileSummaryChecks = document.getElementById('profileSummaryChecks');
       const profileData = JSON.parse(document.getElementById('profile-data')?.textContent || '{}');
-      const summaryLabels = { format:'\u0424\u043E\u0440\u043C\u0430\u0442', bleed:'Bleed', safe:'\u041E\u0442\u0441\u0442\u0443\u043F', dpi:'DPI', color:'\u0426\u0432\u0435\u0442', tac:'TAC', spots:'Spot colors', pdfx:'PDF/X' };
-      const checkLabels = { fonts:'\u0428\u0440\u0438\u0444\u0442\u044B', rgb:'RGB', bleed:'Bleed', safe:'\u041E\u0442\u0441\u0442\u0443\u043F', images:'DPI', tac:'TAC', spots:'Spot colors', cut:'CutContour', dieline:'Dieline' };
+      const summaryLabels = ${jsonForScript({
+        format: locale === 'en' ? 'Format' : 'Формат',
+        bleed: 'Bleed',
+        safe: locale === 'en' ? 'Safe margin' : 'Отступ',
+        dpi: 'DPI',
+        color: locale === 'en' ? 'Color' : 'Цвет',
+        tac: 'TAC',
+        spots: 'Spot colors',
+        pdfx: 'PDF/X'
+      })};
+      const checkLabels = ${jsonForScript({
+        fonts: locale === 'en' ? 'Fonts' : 'Шрифты',
+        rgb: 'RGB',
+        bleed: 'Bleed',
+        safe: locale === 'en' ? 'Safe margin' : 'Отступ',
+        images: 'DPI',
+        tac: 'TAC',
+        spots: 'Spot colors',
+        cut: 'CutContour',
+        dieline: 'Dieline'
+      })};
+      const uploadUi = ${jsonForScript({
+        noFile: uploadText.noFile,
+        profileFallback: locale === 'en' ? 'Profile' : 'Профиль',
+        fallbackDescription: uploadText.fallbackDescription,
+        customChecks: uploadText.customChecks,
+        submitting: uploadText.submitting,
+        dayOne: locale === 'en' ? '1 day' : '1 сутки',
+        dayManySuffix: locale === 'en' ? ' days' : ' суток'
+      })};
       function formatUploadBytes(value) {
         if (!value) return '';
         if (value < 1024 * 1024) return Math.max(1, Math.round(value / 1024)) + ' KB';
@@ -630,15 +729,15 @@ export function uploadPage(profiles: ProfileView[], locale: Locale = 'ru', curre
       }
       function updateSelectedFile() {
         const file = fileInput?.files?.[0];
-        if (selectedFileName) selectedFileName.textContent = file ? file.name + ' - ' + formatUploadBytes(file.size) : '\u0424\u0430\u0439\u043B \u043D\u0435 \u0432\u044B\u0431\u0440\u0430\u043D';
+        if (selectedFileName) selectedFileName.textContent = file ? file.name + ' - ' + formatUploadBytes(file.size) : uploadUi.noFile;
       }
       function renderProfileSummary() {
         const summary = profileData[profileSelect?.value || ''];
         if (!summary) return;
-        if (profileSummaryName) profileSummaryName.textContent = summary.name || '\u041F\u0440\u043E\u0444\u0438\u043B\u044C';
+        if (profileSummaryName) profileSummaryName.textContent = summary.name || uploadUi.profileFallback;
         if (profileSummaryType) profileSummaryType.textContent = summary.type || 'print profile';
-        if (profileSummaryDescription) profileSummaryDescription.textContent = summary.description || '\u041E\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u043D\u0435 \u0437\u0430\u0434\u0430\u043D\u043E.';
-        if (profileSummaryValues) profileSummaryValues.innerHTML = (summary.values || []).map((item) => '<div class="summary-item"><span>' + (summaryLabels[item.key] || item.key) + '</span><strong>' + item.value + '</strong></div>').join('') || '<div class="summary-item"><span>Info</span><strong>Custom checks</strong></div>';
+        if (profileSummaryDescription) profileSummaryDescription.textContent = summary.description || uploadUi.fallbackDescription;
+        if (profileSummaryValues) profileSummaryValues.innerHTML = (summary.values || []).map((item) => '<div class="summary-item"><span>' + (summaryLabels[item.key] || item.key) + '</span><strong>' + item.value + '</strong></div>').join('') || '<div class="summary-item"><span>Info</span><strong>' + uploadUi.customChecks + '</strong></div>';
         if (profileSummaryChecks) profileSummaryChecks.innerHTML = (summary.checks || []).map((key) => '<span>' + (checkLabels[key] || key) + '</span>').join('');
       }
       fileInput?.addEventListener('change', updateSelectedFile);
@@ -658,7 +757,7 @@ export function uploadPage(profiles: ProfileView[], locale: Locale = 'ru', curre
       const retentionInput = document.getElementById('reportRetentionDays');
       const retentionValue = document.getElementById('reportRetentionDaysValue');
       function retentionLabel(value) {
-        return Number(value) === 1 ? '1 \u0441\u0443\u0442\u043A\u0438' : value + ' \u0441\u0443\u0442\u043E\u043A';
+        return Number(value) === 1 ? uploadUi.dayOne : value + uploadUi.dayManySuffix;
       }
       function updateRetentionLabel() {
         if (retentionInput && retentionValue) retentionValue.textContent = retentionLabel(retentionInput.value);
@@ -668,7 +767,7 @@ export function uploadPage(profiles: ProfileView[], locale: Locale = 'ru', curre
       form?.addEventListener('submit', () => {
         if (button) {
           button.disabled = true;
-          button.textContent = 'Загружаем PDF...';
+          button.textContent = uploadUi.submitting;
         }
       });
     </script>`,
@@ -679,6 +778,22 @@ export function uploadPage(profiles: ProfileView[], locale: Locale = 'ru', curre
 
 export function profilesPage(profiles: ProfileView[], locale: Locale = 'ru', currentUrl = '/'): string {
   const t = UI[locale];
+  const importText =
+    locale === 'en'
+      ? {
+          title: 'Import profile from JSON',
+          help:
+            'Import a profile previously downloaded from Prepress Checker. If the id is already taken, a new profile with a dated slug will be created.',
+          file: 'JSON file',
+          submit: 'Upload'
+        }
+      : {
+          title: 'Загрузить профиль из JSON',
+          help:
+            'Импортируйте профиль, ранее скачанный из Prepress Checker. Если id уже занят, будет создан профиль с новым slug.',
+          file: 'JSON файл',
+          submit: 'Загрузить'
+        };
   const rows = profiles
     .map((profile) => {
       const localized = profileLocaleText(profile, locale);
@@ -729,12 +844,12 @@ export function profilesPage(profiles: ProfileView[], locale: Locale = 'ru', cur
       <p class="muted table-empty" data-profile-empty hidden>${escapeHtml(t.nothingFound)}</p>
     </section>
     <section>
-      <h2>&#1047;&#1072;&#1075;&#1088;&#1091;&#1079;&#1080;&#1090;&#1100; &#1087;&#1088;&#1086;&#1092;&#1080;&#1083;&#1100; &#1080;&#1079; JSON</h2>
-      <p class="muted">&#1048;&#1084;&#1087;&#1086;&#1088;&#1090;&#1080;&#1088;&#1091;&#1081;&#1090;&#1077; &#1087;&#1088;&#1086;&#1092;&#1080;&#1083;&#1100;, &#1088;&#1072;&#1085;&#1077;&#1077; &#1089;&#1082;&#1072;&#1095;&#1072;&#1085;&#1085;&#1099;&#1081; &#1080;&#1079; Prepress Checker. &#1045;&#1089;&#1083;&#1080; id &#1091;&#1078;&#1077; &#1079;&#1072;&#1085;&#1103;&#1090;, &#1073;&#1091;&#1076;&#1077;&#1090; &#1089;&#1086;&#1079;&#1076;&#1072;&#1085; &#1087;&#1088;&#1086;&#1092;&#1080;&#1083;&#1100; &#1089; &#1085;&#1086;&#1074;&#1099;&#1084; slug.</p>
-      <form action="/profiles/import" method="post" enctype="multipart/form-data">
-        <label for="profile-json-file">JSON &#1092;&#1072;&#1081;&#1083;</label>
+      <h2>${escapeHtml(importText.title)}</h2>
+      <p class="muted">${escapeHtml(importText.help)}</p>
+      <form action="/profiles/import?lang=${locale}" method="post" enctype="multipart/form-data">
+        <label for="profile-json-file">${escapeHtml(importText.file)}</label>
         <input id="profile-json-file" name="file" type="file" accept="application/json,.json" required>
-        <p><button type="submit">&#1047;&#1072;&#1075;&#1088;&#1091;&#1079;&#1080;&#1090;&#1100;</button></p>
+        <p><button type="submit">${escapeHtml(importText.submit)}</button></p>
       </form>
     </section>
     <script>
@@ -780,6 +895,63 @@ export function profilesPage(profiles: ProfileView[], locale: Locale = 'ru', cur
   );
 }
 export function processingLogsPage(logs: ProcessingLogView[], locale: Locale = 'ru', currentUrl = '/logs'): string {
+  const logText =
+    locale === 'en'
+      ? {
+          title: 'Processing logs',
+          heading: 'File processing logs',
+          help:
+            'This page is protected by authorization. It shows recent uploads, browser fingerprint, file size, report/job link, and final status.',
+          started: 'Started',
+          updated: 'Updated',
+          status: 'Status',
+          file: 'File',
+          size: 'Size',
+          link: 'Link',
+          error: 'Error',
+          empty: 'No logs yet.'
+        }
+      : {
+          title: 'Логи обработки',
+          heading: 'Логи обработки файлов',
+          help:
+            'Страница закрыта авторизацией. Здесь показаны последние загрузки, browser fingerprint, размер файла, ссылка на отчет/job и итоговый статус.',
+          started: 'Начало',
+          updated: 'Обновлено',
+          status: 'Статус',
+          file: 'Файл',
+          size: 'Размер',
+          link: 'Ссылка',
+          error: 'Ошибка',
+          empty: 'Логов пока нет.'
+        };
+  const logRows = logs
+    .map(
+      (log) => `<tr>
+        <td>${escapeHtml(new Date(log.createdAt).toLocaleString(locale === 'en' ? 'en-US' : 'ru-RU'))}</td>
+        <td>${escapeHtml(new Date(log.updatedAt).toLocaleString(locale === 'en' ? 'en-US' : 'ru-RU'))}</td>
+        <td><span class="status-pill ${escapeHtml(log.status)}">${escapeHtml(log.status)}</span></td>
+        <td>${escapeHtml(log.fileName ?? 'PDF')}</td>
+        <td>${escapeHtml(formatBytes(log.fileSizeBytes))}</td>
+        <td><code>${escapeHtml(log.browserFingerprint)}</code><br><span class="muted">${escapeHtml(log.ip ?? '')}</span></td>
+        <td>${log.link ? `<a href="${escapeHtml(log.link)}">${escapeHtml(log.link)}</a>` : ''}</td>
+        <td>${escapeHtml(log.error ?? '')}</td>
+      </tr>`
+    )
+    .join('');
+  return layout(
+    logText.title,
+    `<section>
+      <h1>${escapeHtml(logText.heading)}</h1>
+      <p class="muted">${escapeHtml(logText.help)}</p>
+      <table>
+        <thead><tr><th>${escapeHtml(logText.started)}</th><th>${escapeHtml(logText.updated)}</th><th>${escapeHtml(logText.status)}</th><th>${escapeHtml(logText.file)}</th><th>${escapeHtml(logText.size)}</th><th>Fingerprint</th><th>${escapeHtml(logText.link)}</th><th>${escapeHtml(logText.error)}</th></tr></thead>
+        <tbody>${logRows || `<tr><td colspan="8">${escapeHtml(logText.empty)}</td></tr>`}</tbody>
+      </table>
+    </section>`,
+    locale,
+    currentUrl
+  );
   const rows = logs
     .map(
       (log) => `<tr>
@@ -812,6 +984,72 @@ export function processingLogsPage(logs: ProcessingLogView[], locale: Locale = '
 
 export function newProfilePage(error?: string, locale: Locale = 'ru', currentUrl = '/profiles/new'): string {
   const t = UI[locale];
+  if (locale === 'en') {
+    return layout(
+      'New profile',
+      `<section>
+        <h1>New print profile</h1>
+        ${error ? `<p class="muted">${escapeHtml(error)}</p>` : ''}
+        <div class="profile-guide">
+          <h2>How to set profile parameters</h2>
+          <div class="profile-guide-grid">
+            <article><strong>Bleed</strong><p>Backgrounds and images extend beyond the trim line. Typical value: 2-3 mm.</p></article>
+            <article><strong>Safe margin</strong><p>Important text and logos stay inside the trim size so cutting does not remove meaningful content.</p></article>
+            <article><strong>DPI</strong><p>Effective raster resolution. Small print usually needs 250-300 DPI.</p></article>
+            <article><strong>RGB / CMYK</strong><p>RGB is risky for print because conversion can change color. CMYK is usually required.</p></article>
+            <article><strong>TAC</strong><p>Total C+M+Y+K ink in one point. For flexo, limits are often around 260-300%.</p></article>
+            <article><strong>Spot / Dieline</strong><p>Separate spot colors are used for die-cut lines, white ink, varnish, foil, and special operations.</p></article>
+          </div>
+        </div>
+        <form action="/profiles?lang=en" method="post">
+          <fieldset>
+            <legend>General profile</legend>
+            <label for="profile-name">Name</label>
+            <input id="profile-name" name="name" required placeholder="Digital print, Flexo label, Plotter cut">
+            <p class="hint">This name is shown in the upload profile selector.</p>
+            <label for="profile-description">Description</label>
+            <textarea id="profile-description" name="description" rows="3" placeholder="Machine, material, format, or special requirements."></textarea>
+          </fieldset>
+
+          <fieldset>
+            <legend>Print type: digital / offset</legend>
+            <p class="field-note">These checks control geometry: trim size, bleed, and safe margin for important content.</p>
+            <div class="form-grid">
+              <label>Artwork width, mm<input name="pageWidthMm" type="number" min="1" step="0.1" placeholder="90"></label>
+              <label>Artwork height, mm<input name="pageHeightMm" type="number" min="1" step="0.1" placeholder="50"></label>
+              <label>Format tolerance, mm<input name="pageToleranceMm" type="number" min="0" step="0.1" placeholder="0.5"></label>
+              <label>Safe margin, mm<input name="safeMarginMm" type="number" min="0" step="0.1" placeholder="1"></label>
+              <label>Bleed, mm<input name="bleedMm" type="number" min="0" step="0.1" placeholder="3"></label>
+              <label>Minimum DPI<input name="minDpi" type="number" min="1" step="1" placeholder="250"></label>
+            </div>
+            <label class="check-row"><input name="forbidRgb" type="checkbox" checked> Forbid RGB objects and images</label>
+            <label class="check-row"><input name="mustEmbedFonts" type="checkbox" checked> Require embedded fonts</label>
+          </fieldset>
+
+          <fieldset>
+            <legend>Print type: labels / flexo</legend>
+            <p class="field-note">Use these limits when the production line has ink, station, or die-line constraints.</p>
+            <div class="form-grid">
+              <label>Maximum spot colors<input name="maxSpotColors" type="number" min="1" step="1" placeholder="8"></label>
+              <label>Maximum CMYK total ink, %<input name="maxTotalInkPercent" type="number" min="1" max="400" step="1" placeholder="280"></label>
+            </div>
+            <label class="check-row"><input name="enableDieline" type="checkbox"> Require Dieline</label>
+            <label>Dieline spot names<input name="dielineSpotNames" placeholder="Dieline, DieCut, Cut"></label>
+          </fieldset>
+
+          <fieldset>
+            <legend>Print type: contour cutting</legend>
+            <label class="check-row"><input name="enableCutContour" type="checkbox"> Require CutContour</label>
+            <label>CutContour spot names<input name="cutContourSpotNames" placeholder="CutContour, KissCut, ThruCut"></label>
+          </fieldset>
+
+          <p><button type="submit">Save profile</button></p>
+        </form>
+      </section>`,
+      locale,
+      currentUrl
+    );
+  }
   return layout(
     'Новый профиль',
     `<section>
@@ -1127,6 +1365,147 @@ export function jobCreatedPage(jobId: string, locale: Locale = 'ru', currentUrl 
 }
 
 export function jobStatusPage(job: JobView, locale: Locale = 'ru', currentUrl = `/jobs/${job.id}`): string {
+  const jobText =
+    locale === 'en'
+      ? {
+          title: 'Check status',
+          heading: 'Checking PDF',
+          help: 'The report page will open automatically when processing is complete.',
+          status: 'Status',
+          error: 'Error',
+          steps: ['Queued', 'PDF analysis', 'Report and preview', 'Done'],
+          openReport: 'Open report now',
+          labels: { uploaded: 'File uploaded', queued: 'Queued', processing: 'Analyzing PDF', done: 'Done', failed: 'Error' },
+          texts: {
+            uploaded: 'PDF uploaded, preparing the job...',
+            queued: 'Job is waiting in the worker queue...',
+            processing: 'Worker is analyzing the PDF and building the report...',
+            done: 'Check complete. Opening report...',
+            failed: 'Check stopped because of an error.'
+          },
+          refresh: 'Updating status...',
+          refreshFailed: 'Could not update status. The next attempt will run in a few seconds.'
+        }
+      : {
+          title: 'Статус проверки',
+          heading: 'Проверяем PDF',
+          help: 'После готовности отчета страница откроется автоматически.',
+          status: 'Статус',
+          error: 'Ошибка',
+          steps: ['В очереди', 'Анализ PDF', 'Отчет и preview', 'Готово'],
+          openReport: 'Открыть отчет сейчас',
+          labels: { uploaded: 'Файл загружен', queued: 'В очереди', processing: 'Анализируем PDF', done: 'Готово', failed: 'Ошибка' },
+          texts: {
+            uploaded: 'PDF загружен, готовим задачу...',
+            queued: 'Задача в очереди worker...',
+            processing: 'Worker анализирует PDF и собирает отчет...',
+            done: 'Проверка завершена. Открываем отчет...',
+            failed: 'Проверка остановлена из-за ошибки.'
+          },
+          refresh: 'Обновляем статус...',
+          refreshFailed: 'Не удалось обновить статус. Следующая попытка через несколько секунд.'
+        };
+  const jobReady = Boolean(job.report);
+  const jobInitialProgress = progressForStatus(job.status, jobReady);
+  const initialLabel = jobText.labels[job.status as keyof typeof jobText.labels] ?? job.status;
+  const initialText =
+    jobReady || job.status === 'done'
+      ? jobText.texts.done
+      : jobText.texts[job.status as keyof typeof jobText.texts] ?? jobText.texts.queued;
+  return layout(
+    jobText.title,
+    `<section class="job-status" data-job-id="${escapeHtml(job.id)}">
+      <h1>${escapeHtml(jobText.heading)}</h1>
+      <p class="muted">${escapeHtml(jobText.help)}</p>
+      <p>ID: <code>${escapeHtml(job.id)}</code></p>
+      <p>${escapeHtml(jobText.status)}: <span id="status-pill" class="status-pill ${escapeHtml(job.status)}">${escapeHtml(initialLabel)}</span></p>
+      ${job.error ? `<p id="job-error" class="muted">${escapeHtml(jobText.error)}: ${escapeHtml(job.error)}</p>` : '<p id="job-error" class="muted" hidden></p>'}
+
+      <div class="progress-wrap" aria-live="polite">
+        <div class="progress-label"><span id="progress-text">${escapeHtml(initialText)}</span><strong id="progress-percent">${jobInitialProgress}%</strong></div>
+        <div class="progress"><div id="progress-bar" class="progress-bar" style="width:${jobInitialProgress}%"></div></div>
+      </div>
+
+      <div class="steps">
+        ${jobText.steps.map((step, index) => `<div class="step" data-step="${escapeHtml(['queued', 'processing', 'report', 'done'][index] ?? '')}">${index + 1}. ${escapeHtml(step)}</div>`).join('')}
+      </div>
+
+      <div id="job-actions" class="actions" ${jobReady ? '' : 'hidden'}>
+        <a class="button" href="/jobs/${escapeHtml(job.id)}/report.html">${escapeHtml(jobText.openReport)}</a>
+        <a class="button" href="/jobs/${escapeHtml(job.id)}/report">JSON</a>
+        <a class="button" href="/jobs/${escapeHtml(job.id)}/preview">Preview</a>
+      </div>
+    </section>
+    <script>
+      const jobUi = ${jsonForScript(jobText)};
+      const root = document.querySelector('.job-status');
+      const jobId = root?.dataset.jobId;
+      const statusPill = document.getElementById('status-pill');
+      const progressTextEl = document.getElementById('progress-text');
+      const progressPercentEl = document.getElementById('progress-percent');
+      const progressBar = document.getElementById('progress-bar');
+      const actions = document.getElementById('job-actions');
+      const errorEl = document.getElementById('job-error');
+      const progress = { uploaded:20, queued:35, processing:70, done:100, failed:100 };
+      let redirected = false;
+
+      function updateSteps(status) {
+        const index = status === 'done' ? 3 : status === 'processing' ? 1 : status === 'failed' ? 1 : 0;
+        document.querySelectorAll('.step').forEach((step, stepIndex) => {
+          step.classList.remove('active', 'done', 'failed');
+          if (status === 'failed' && stepIndex === index) step.classList.add('failed');
+          else if (stepIndex < index || status === 'done') step.classList.add('done');
+          else if (stepIndex === index) step.classList.add('active');
+        });
+      }
+
+      function openReport(job) {
+        const url = job.htmlReportUrl || ('/jobs/' + encodeURIComponent(jobId) + '/report.html');
+        if (!redirected) {
+          redirected = true;
+          window.location.assign(url);
+        }
+      }
+
+      function render(job) {
+        const status = job.status || 'queued';
+        const percent = progress[status] ?? 35;
+        statusPill.textContent = jobUi.labels[status] || status;
+        statusPill.className = 'status-pill ' + status;
+        progressTextEl.textContent = jobUi.texts[status] || jobUi.refresh;
+        progressPercentEl.textContent = percent + '%';
+        progressBar.style.width = percent + '%';
+        updateSteps(status);
+        if (job.error) {
+          errorEl.hidden = false;
+          errorEl.textContent = jobUi.error + ': ' + job.error;
+        }
+        if (status === 'done' || job.htmlReportUrl) {
+          actions.hidden = false;
+          clearInterval(timer);
+          openReport(job);
+        }
+        if (status === 'failed') clearInterval(timer);
+      }
+
+      async function poll() {
+        if (!jobId) return;
+        try {
+          const response = await fetch('/jobs/' + encodeURIComponent(jobId), { headers: { Accept: 'application/json' } });
+          if (!response.ok) return;
+          render(await response.json());
+        } catch {
+          progressTextEl.textContent = jobUi.refreshFailed;
+        }
+      }
+
+      updateSteps('${escapeHtml(job.status)}');
+      const timer = setInterval(poll, 1500);
+      poll();
+    </script>`,
+    locale,
+    currentUrl
+  );
   const ready = Boolean(job.report);
   const initialProgress = progressForStatus(job.status, ready);
   return layout(

@@ -952,34 +952,6 @@ export function processingLogsPage(logs: ProcessingLogView[], locale: Locale = '
     locale,
     currentUrl
   );
-  const rows = logs
-    .map(
-      (log) => `<tr>
-        <td>${escapeHtml(new Date(log.createdAt).toLocaleString('ru-RU'))}</td>
-        <td>${escapeHtml(new Date(log.updatedAt).toLocaleString('ru-RU'))}</td>
-        <td><span class="status-pill ${escapeHtml(log.status)}">${escapeHtml(log.status)}</span></td>
-        <td>${escapeHtml(log.fileName ?? 'PDF')}</td>
-        <td>${escapeHtml(formatBytes(log.fileSizeBytes))}</td>
-        <td><code>${escapeHtml(log.browserFingerprint)}</code><br><span class="muted">${escapeHtml(log.ip ?? '')}</span></td>
-        <td>${log.link ? `<a href="${escapeHtml(log.link)}">${escapeHtml(log.link)}</a>` : ''}</td>
-        <td>${escapeHtml(log.error ?? '')}</td>
-      </tr>`
-    )
-    .join('');
-
-  return layout(
-    'Логи обработки',
-    `<section>
-      <h1>Логи обработки файлов</h1>
-      <p class="muted">Страница закрыта авторизацией. Здесь показаны последние загрузки, browser fingerprint, размер файла, ссылка на отчет/job и итоговый статус.</p>
-      <table>
-        <thead><tr><th>Начало</th><th>Обновлено</th><th>Статус</th><th>Файл</th><th>Размер</th><th>Fingerprint</th><th>Ссылка</th><th>Ошибка</th></tr></thead>
-        <tbody>${rows || '<tr><td colspan="8">Логов пока нет.</td></tr>'}</tbody>
-      </table>
-    </section>`,
-    locale,
-    currentUrl
-  );
 }
 
 export function newProfilePage(error?: string, locale: Locale = 'ru', currentUrl = '/profiles/new'): string {
@@ -1506,118 +1478,6 @@ export function jobStatusPage(job: JobView, locale: Locale = 'ru', currentUrl = 
     locale,
     currentUrl
   );
-  const ready = Boolean(job.report);
-  const initialProgress = progressForStatus(job.status, ready);
-  return layout(
-    'Статус проверки',
-    `<section class="job-status" data-job-id="${escapeHtml(job.id)}">
-      <h1>Проверяем PDF</h1>
-      <p class="muted">После готовности отчета страница откроется автоматически.</p>
-      <p>ID: <code>${escapeHtml(job.id)}</code></p>
-      <p>Статус: <span id="status-pill" class="status-pill ${escapeHtml(job.status)}">${statusLabel(job.status)}</span></p>
-      ${job.error ? `<p id="job-error" class="muted">Ошибка: ${escapeHtml(job.error)}</p>` : '<p id="job-error" class="muted" hidden></p>'}
-
-      <div class="progress-wrap" aria-live="polite">
-        <div class="progress-label"><span id="progress-text">${progressText(job.status, ready)}</span><strong id="progress-percent">${initialProgress}%</strong></div>
-        <div class="progress"><div id="progress-bar" class="progress-bar" style="width:${initialProgress}%"></div></div>
-      </div>
-
-      <div class="steps">
-        <div class="step" data-step="queued">1. В очереди</div>
-        <div class="step" data-step="processing">2. Анализ PDF</div>
-        <div class="step" data-step="report">3. Отчет и preview</div>
-        <div class="step" data-step="done">4. Готово</div>
-      </div>
-
-      <div id="job-actions" class="actions" ${ready ? '' : 'hidden'}>
-        <a class="button" href="/jobs/${escapeHtml(job.id)}/report.html">Открыть отчет сейчас</a>
-        <a class="button" href="/jobs/${escapeHtml(job.id)}/report">JSON</a>
-        <a class="button" href="/jobs/${escapeHtml(job.id)}/preview">Preview</a>
-      </div>
-    </section>
-    <script>
-      const root = document.querySelector('.job-status');
-      const jobId = root?.dataset.jobId;
-      const statusPill = document.getElementById('status-pill');
-      const progressTextEl = document.getElementById('progress-text');
-      const progressPercentEl = document.getElementById('progress-percent');
-      const progressBar = document.getElementById('progress-bar');
-      const actions = document.getElementById('job-actions');
-      const errorEl = document.getElementById('job-error');
-      const labels = { uploaded:'Файл загружен', queued:'В очереди', processing:'Анализируем PDF', done:'Готово', failed:'Ошибка' };
-      const progress = { uploaded:20, queued:35, processing:70, done:100, failed:100 };
-      const texts = { uploaded:'PDF загружен, готовим задачу...', queued:'Задача в очереди worker...', processing:'Worker анализирует PDF и собирает отчет...', done:'Проверка завершена. Открываем отчет...', failed:'Проверка остановлена из-за ошибки.' };
-      let redirected = false;
-
-      function updateSteps(status) {
-        const index = status === 'done' ? 3 : status === 'processing' ? 1 : status === 'failed' ? 1 : 0;
-        document.querySelectorAll('.step').forEach((step, stepIndex) => {
-          step.classList.remove('active', 'done', 'failed');
-          if (status === 'failed' && stepIndex === index) step.classList.add('failed');
-          else if (stepIndex < index || status === 'done') step.classList.add('done');
-          else if (stepIndex === index) step.classList.add('active');
-        });
-      }
-
-      function openReport(job) {
-        const url = job.htmlReportUrl || ('/jobs/' + encodeURIComponent(jobId) + '/report.html');
-        if (!redirected) {
-          redirected = true;
-          window.location.assign(url);
-        }
-      }
-
-      function render(job) {
-        const status = job.status || 'queued';
-        const percent = progress[status] ?? 35;
-        statusPill.textContent = labels[status] || status;
-        statusPill.className = 'status-pill ' + status;
-        progressTextEl.textContent = texts[status] || 'Обновляем статус...';
-        progressPercentEl.textContent = percent + '%';
-        progressBar.style.width = percent + '%';
-        updateSteps(status);
-        if (job.error) {
-          errorEl.hidden = false;
-          errorEl.textContent = 'Ошибка: ' + job.error;
-        }
-        if (status === 'done' || job.htmlReportUrl) {
-          actions.hidden = false;
-          clearInterval(timer);
-          openReport(job);
-        }
-        if (status === 'failed') clearInterval(timer);
-      }
-
-      async function poll() {
-        if (!jobId) return;
-        try {
-          const response = await fetch('/jobs/' + encodeURIComponent(jobId), { headers: { Accept: 'application/json' } });
-          if (!response.ok) return;
-          render(await response.json());
-        } catch {
-          progressTextEl.textContent = 'Не удалось обновить статус. Следующая попытка через несколько секунд.';
-        }
-      }
-
-      updateSteps('${escapeHtml(job.status)}');
-      const timer = setInterval(poll, 1500);
-      poll();
-    </script>`,
-    locale,
-    currentUrl
-  );
-}
-
-function statusLabel(status: string): string {
-  return (
-    {
-      uploaded: 'Файл загружен',
-      queued: 'В очереди',
-      processing: 'Анализируем PDF',
-      done: 'Готово',
-      failed: 'Ошибка'
-    }[status] ?? escapeHtml(status)
-  );
 }
 
 function progressForStatus(status: string, ready: boolean): number {
@@ -1626,12 +1486,4 @@ function progressForStatus(status: string, ready: boolean): number {
   if (status === 'uploaded') return 20;
   if (status === 'failed') return 100;
   return 35;
-}
-
-function progressText(status: string, ready: boolean): string {
-  if (ready || status === 'done') return 'Проверка завершена. Открываем отчет...';
-  if (status === 'processing') return 'Worker анализирует PDF и собирает отчет...';
-  if (status === 'uploaded') return 'PDF загружен, готовим задачу...';
-  if (status === 'failed') return 'Проверка остановлена из-за ошибки.';
-  return 'Задача в очереди worker...';
 }

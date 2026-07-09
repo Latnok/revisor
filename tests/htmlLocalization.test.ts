@@ -49,4 +49,17 @@ describe('localized html pages', () => {
     expect(statusHtml).toContain('Job is waiting in the worker queue');
     expect(statusHtml).toContain('Open report now');
   });
+
+  it('renders admin pages cleanly in Russian', () => {
+    const logsHtml = processingLogsPage([], 'ru', '/logs?lang=ru');
+    const statusHtml = jobStatusPage({ id: 'job-1', status: 'failed', error: 'boom' }, 'ru', '/jobs/job-1?lang=ru');
+
+    expect(logsHtml).toContain('Логи обработки файлов');
+    expect(logsHtml).toContain('Логов пока нет.');
+    expect(statusHtml).toContain('Проверяем PDF');
+    expect(statusHtml).toContain('Ошибка: boom');
+    expect(statusHtml).not.toContain('Р›');
+    expect(statusHtml).not.toContain('Рџ');
+    expect(logsHtml).not.toContain('Р›');
+  });
 });

@@ -18,6 +18,7 @@ type DisplayIssue = {
   number: number;
   title: string;
   message: string;
+  fixHint?: string;
   issue: Issue;
   issueKey: string;
   imageIndex?: number;
@@ -102,8 +103,8 @@ function numberValue(value: unknown): number | undefined {
   return Number.isFinite(numeric) ? numeric : undefined;
 }
 
-function formatValue(value: unknown): string {
-  if (value === undefined || value === null || value === '') return 'не указано';
+function formatValue(value: unknown, locale: Locale = 'ru'): string {
+  if (value === undefined || value === null || value === '') return locale === 'en' ? 'not specified' : 'не указано';
   if (typeof value === 'object') return JSON.stringify(value, null, 2);
   return String(value);
 }
@@ -125,15 +126,27 @@ function issuePage(displayIssue: DisplayIssue): number | undefined {
   return numberValue(displayIssue.issue.page ?? actual.page);
 }
 
-function humanizeLowDpi(issue: Issue, imageIndex: number): Pick<DisplayIssue, 'title' | 'message'> {
+function missingValue(locale: Locale): string {
+  return locale === 'en' ? 'unknown' : 'неизвестно';
+}
+
+function humanizeLowDpi(issue: Issue, imageIndex: number, locale: Locale): Pick<DisplayIssue, 'title' | 'message'> {
   const actual = objectValue(issue.actual);
   const expected = objectValue(issue.expected);
-  const page = issue.page ?? actual.page ?? 'неизвестно';
-  const widthPx = actual.widthPx ?? 'неизвестно';
-  const heightPx = actual.heightPx ?? 'неизвестно';
-  const xPpi = actual.xPpi ?? 'неизвестно';
-  const yPpi = actual.yPpi ?? 'неизвестно';
-  const minDpi = expected.minDpi ?? 'заданного профилем';
+  const unknown = missingValue(locale);
+  const page = issue.page ?? actual.page ?? unknown;
+  const widthPx = actual.widthPx ?? unknown;
+  const heightPx = actual.heightPx ?? unknown;
+  const xPpi = actual.xPpi ?? unknown;
+  const yPpi = actual.yPpi ?? unknown;
+  const minDpi = expected.minDpi ?? (locale === 'en' ? 'the profile requirement' : 'заданного профилем');
+
+  if (locale === 'en') {
+    return {
+      title: `Image #${imageIndex} on page ${page} is not sharp enough for print`,
+      message: `This image has ${xPpi} x ${yPpi} DPI, but the profile requires at least ${minDpi} DPI. Source size: ${widthPx} x ${heightPx} px. Replace the image with a higher-resolution version or reduce its physical size in the layout.`
+    };
+  }
 
   return {
     title: `Картинка #${imageIndex} на странице ${page} выглядит недостаточно четкой для печати`,
@@ -141,7 +154,113 @@ function humanizeLowDpi(issue: Issue, imageIndex: number): Pick<DisplayIssue, 't
   };
 }
 
-function humanizeIssue(issue: Issue): Pick<DisplayIssue, 'title' | 'message'> {
+function humanizeIssue(issue: Issue, locale: Locale): Pick<DisplayIssue, 'title' | 'message'> {
+  const actual = objectValue(issue.actual);
+  const expected = objectValue(issue.expected);
+  if (locale === 'en') {
+    switch (issue.code) {
+      case 'SPOT_COLORS_FOUND':
+        return {
+          title: 'PDF contains spot colors',
+          message:
+            'Spot colors are separate inks or technical channels: Pantone, white ink, varnish, foil, cut contours, or other special layers. If no separate ink or technical layer is planned, convert these colors to process CMYK.'
+        };
+      case 'RGB_OBJECTS_FOUND':
+        return {
+          title: 'The layout contains RGB objects',
+          message:
+            'RGB is intended for screens, while print usually requires CMYK. Convert colors to the print provider CMYK profile during PDF export or convert images and objects before export.'
+        };
+      case 'FONT_NOT_EMBEDDED':
+        return {
+          title: 'Font is not embedded',
+          message: `Font ${actual.name ?? issue.actual ?? 'unknown'} is not embedded in the PDF. Export the PDF with embedded fonts or convert text to outlines when required.`
+        };
+      case 'BLEED_BOX_MISSING':
+        return {
+          title: 'TrimBox or BleedBox is missing',
+          message: `Page ${actual.page ?? issue.page ?? 'unknown'} does not contain enough TrimBox/BleedBox data to check bleed accurately. Export the PDF with correct page boxes.`
+        };
+      case 'BLEED_TOO_SMALL':
+        return {
+          title: 'Bleed is too small',
+          message: `Page ${actual.page ?? issue.page ?? 'unknown'} has less bleed than the required ${expected.requiredMm ?? 'profile'} mm. Increase bleed and export the PDF with correct TrimBox/BleedBox.`
+        };
+      case 'BLEED_CONTENT_NOT_DETECTED':
+        return {
+          title: 'No content detected in bleed area',
+          message: `Page ${actual.page ?? issue.page ?? 'unknown'} has page boxes, but parsed vector/image bounds do not extend past TrimBox. Extend backgrounds and edge-to-edge graphics into bleed.`
+        };
+      case 'SAFE_MARGIN_TEXT_TOO_CLOSE':
+        return {
+          title: 'Text is too close to the trim edge',
+          message: `Page ${actual.page ?? issue.page ?? 'unknown'} contains text closer than ${expected.requiredMm ?? 'the required'} mm to the edge. Move important text and contacts inside the safe zone.`
+        };
+      case 'SAFE_MARGIN_OBJECT_TOO_CLOSE':
+        return {
+          title: 'Object is too close to the trim edge',
+          message: `Page ${actual.page ?? issue.page ?? 'unknown'} contains vector/image objects closer than ${expected.requiredMm ?? 'the required'} mm to the trim edge. Move important objects inside the safe zone.`
+        };
+      case 'TOTAL_INK_LIMIT_EXCEEDED':
+        return {
+          title: 'CMYK total ink limit exceeded',
+          message: `The PDF contains CMYK objects with total ink up to ${actual.maxFound ?? 'unknown'}%, while the profile limit is ${expected.maxTotalInkPercent ?? 'not specified'}%. For flexo this may cause poor drying, setoff, dirty print, or unstable color.`
+        };
+      case 'DIELINE_MISSING':
+        return {
+          title: 'Dieline is missing',
+          message: `The PDF must contain a Dieline spot color: ${Array.isArray(expected.spotNames) ? expected.spotNames.join(', ') : 'Dieline'}. Add the die-cut contour as a separate technical spot color.`
+        };
+      case 'TOO_MANY_SPOT_COLORS':
+        return {
+          title: 'Too many spot colors',
+          message: `Found ${actual.count ?? 'several'} spot colors, while the profile limit is ${expected.maxSpotColors ?? 'not specified'}. Reduce unnecessary spot colors or confirm the ink/technical plates with production.`
+        };
+      case 'CUT_CONTOUR_MISSING':
+        return {
+          title: 'Cut contour is missing',
+          message: `The PDF must contain a cut contour spot color: ${Array.isArray(expected.spotNames) ? expected.spotNames.join(', ') : 'CutContour'}.`
+        };
+      case 'CUT_CONTOUR_NOT_VECTOR':
+        return {
+          title: 'Cut contour is not detected as a vector path',
+          message: 'A cut spot color was found, but no vector path operators were detected for it. Create CutContour as a vector stroke/path, not as a raster image or flattened artwork.'
+        };
+      case 'CUT_CONTOUR_OVERPRINT_MISSING':
+        return {
+          title: 'Cut contour overprint is not detected',
+          message: 'A cut spot color was found, but overprint was not detected on sampled cut objects. Enable overprint if the print provider requires it.'
+        };
+      case 'CUT_CONTOUR_NOT_CLOSED':
+        return {
+          title: 'Cut contour closed path is not detected',
+          message: 'A cut spot color was found, but close-path operators were not detected. Close the cut path and avoid open contours before PDF export.'
+        };
+      case 'PDFX_STANDARD_MISSING':
+        return {
+          title: 'PDF/X standard not detected',
+          message: `The profile expects PDF/X (${Array.isArray(expected.allowedStandards) ? expected.allowedStandards.join(' or ') : 'PDF/X-1a or PDF/X-4'}), but no PDF/X marker was found in metadata/catalog.`
+        };
+      case 'PDFX_STANDARD_NOT_ALLOWED':
+        return {
+          title: 'Unexpected PDF/X standard',
+          message: `Detected PDF/X marker(s): ${Array.isArray(actual.standards) ? actual.standards.join(', ') : 'unknown'}. The selected profile does not allow this standard.`
+        };
+      case 'OUTPUT_INTENT_MISSING':
+        return {
+          title: 'Output intent is missing',
+          message: 'No PDF OutputIntent was found. Production PDFs should include the intended print condition/profile.'
+        };
+      case 'PAGE_SIZE_MISMATCH':
+        return {
+          title: 'Page size does not match the profile',
+          message: `Page ${actual.page ?? issue.page ?? 'unknown'} has size ${actual.widthMm ?? 'unknown'} x ${actual.heightMm ?? 'unknown'} mm, while the profile expects ${expected.widthMm ?? 'unknown'} x ${expected.heightMm ?? 'unknown'} mm.`
+        };
+      default:
+        return { title: issue.title, message: issue.message };
+    }
+  }
+
   if (issue.code === 'SPOT_COLORS_FOUND') {
     return {
       title: 'В PDF есть spot colors',
@@ -159,6 +278,52 @@ function humanizeIssue(issue: Issue): Pick<DisplayIssue, 'title' | 'message'> {
   return { title: issue.title, message: issue.message };
 }
 
+function localizedFixHint(issue: Issue, locale: Locale): string | undefined {
+  if (locale !== 'en') return issue.fixHint;
+  switch (issue.code) {
+    case 'LOW_IMAGE_DPI':
+      return 'Replace the image with a higher-resolution version or reduce its physical size in the layout.';
+    case 'RGB_OBJECTS_FOUND':
+      return 'Convert the listed RGB objects to CMYK before sending the file to print.';
+    case 'FONT_NOT_EMBEDDED':
+      return 'Export the PDF with embedded fonts or convert text to outlines.';
+    case 'BLEED_BOX_MISSING':
+    case 'BLEED_TOO_SMALL':
+      return 'Increase bleed and export the PDF with correct TrimBox/BleedBox.';
+    case 'BLEED_CONTENT_NOT_DETECTED':
+      return 'Extend backgrounds and edge-to-edge graphics past the trim line into bleed.';
+    case 'SAFE_MARGIN_TEXT_TOO_CLOSE':
+    case 'SAFE_MARGIN_OBJECT_TOO_CLOSE':
+      return 'Move important text, logos, and objects inside the safe zone. Backgrounds may intentionally extend to the edge.';
+    case 'TOTAL_INK_LIMIT_EXCEEDED':
+      return 'Reduce TAC/Total Ink Coverage in separation settings or through the CMYK profile used for PDF export. For flexo, confirm the limit with production.';
+    case 'SPOT_COLORS_FOUND':
+      return 'Convert unnecessary spot colors to Process CMYK or confirm intentional technical/spot plates with production.';
+    case 'TOO_MANY_SPOT_COLORS':
+      return 'Remove unused spot colors or merge technical plates that are not required for production.';
+    case 'DIELINE_MISSING':
+      return 'Add the die-cut contour as a separate spot color with the exact name required by the print provider.';
+    case 'CUT_CONTOUR_MISSING':
+      return 'Add a vector cut contour with the spot color name required by the print provider.';
+    case 'CUT_CONTOUR_NOT_VECTOR':
+      return 'Create CutContour as a vector stroke/path, not as a raster image or flattened artwork.';
+    case 'CUT_CONTOUR_OVERPRINT_MISSING':
+      return 'Set the cut contour stroke to overprint if the print provider requires it.';
+    case 'CUT_CONTOUR_NOT_CLOSED':
+      return 'Close the cut path and avoid open contours before exporting PDF.';
+    case 'PDFX_STANDARD_MISSING':
+      return 'Export the file as PDF/X-1a or PDF/X-4 according to the print provider requirements.';
+    case 'PDFX_STANDARD_NOT_ALLOWED':
+      return 'Export the PDF using one of the PDF/X standards allowed by the selected profile.';
+    case 'OUTPUT_INTENT_MISSING':
+      return 'Export the PDF with the print provider ICC/profile output intent.';
+    case 'PAGE_SIZE_MISMATCH':
+      return 'Check the document size and export the PDF in the format selected in the check profile.';
+    default:
+      return issue.fixHint;
+  }
+}
+
 function meaningfulSpotColors(values: unknown[]): string[] {
   return values.map(String).filter((value) => !['All', 'None'].includes(value));
 }
@@ -169,7 +334,7 @@ function isOnlyTechnicalSpotIssue(issue: Issue): boolean {
   return meaningfulSpotColors(actual).length === 0;
 }
 
-function buildDisplayIssues(report: PreflightReport, previewUrl?: string): DisplayIssue[] {
+function buildDisplayIssues(report: PreflightReport, previewUrl: string | undefined, locale: Locale): DisplayIssue[] {
   const baseUrl = jobBaseUrl(previewUrl);
   let lowDpiFallbackIndex = 0;
 
@@ -177,13 +342,14 @@ function buildDisplayIssues(report: PreflightReport, previewUrl?: string): Displ
     if (issue.code === 'LOW_IMAGE_DPI') {
       const actual = objectValue(issue.actual);
       const imageIndex = numberValue(actual.imageIndex ?? actual.index) ?? (lowDpiFallbackIndex += 1);
-      const human = humanizeLowDpi(issue, imageIndex);
+      const human = humanizeLowDpi(issue, imageIndex, locale);
       return {
         number: index + 1,
         issue,
         issueKey: issueKey(issue, index),
         imageIndex,
         thumbnailUrl: imageThumbUrl(baseUrl, imageIndex),
+        fixHint: localizedFixHint(issue, locale),
         ...human
       };
     }
@@ -192,23 +358,24 @@ function buildDisplayIssues(report: PreflightReport, previewUrl?: string): Displ
       number: index + 1,
       issue,
       issueKey: issueKey(issue, index),
-      ...humanizeIssue(issue)
+      fixHint: localizedFixHint(issue, locale),
+      ...humanizeIssue(issue, locale)
     };
   });
 }
 
-function renderTechnicalDetails(issue: Issue): string {
+function renderTechnicalDetails(issue: Issue, locale: Locale): string {
   if (issue.actual === undefined && issue.expected === undefined) return '';
   return `<details class="technical">
-    <summary>Технические детали</summary>
+    <summary>${locale === 'en' ? 'Technical details' : 'Технические детали'}</summary>
     ${
       issue.expected !== undefined
-        ? `<div><strong>Ожидалось</strong><pre>${escapeHtml(formatValue(issue.expected))}</pre></div>`
+        ? `<div><strong>${locale === 'en' ? 'Expected' : 'Ожидалось'}</strong><pre>${escapeHtml(formatValue(issue.expected, locale))}</pre></div>`
         : ''
     }
     ${
       issue.actual !== undefined
-        ? `<div><strong>Фактически</strong><pre>${escapeHtml(formatValue(issue.actual))}</pre></div>`
+        ? `<div><strong>${locale === 'en' ? 'Actual' : 'Фактически'}</strong><pre>${escapeHtml(formatValue(issue.actual, locale))}</pre></div>`
         : ''
     }
   </details>`;
@@ -243,7 +410,7 @@ function rgbImagesFromIssue(issue: Issue): Array<{ imageIndex: number; page: num
     : [];
 }
 
-function renderRgbVisuals(issue: Issue, previewUrl: string | undefined): string {
+function renderRgbVisuals(issue: Issue, previewUrl: string | undefined, locale: Locale): string {
   if (issue.code !== 'RGB_OBJECTS_FOUND') return '';
   const baseUrl = jobBaseUrl(previewUrl);
   const rgbImages = rgbImagesFromIssue(issue);
@@ -262,14 +429,14 @@ function renderRgbVisuals(issue: Issue, previewUrl: string | undefined): string 
     .map(
       (image) => `<article class="rgb-card">
         <div class="thumb">
-          ${baseUrl ? `<img src="${escapeHtml(`${baseUrl}/images/${image.imageIndex}`)}" alt="RGB-изображение ${image.imageIndex}">` : '<span>Нет миниатюры</span>'}
+          ${baseUrl ? `<img src="${escapeHtml(`${baseUrl}/images/${image.imageIndex}`)}" alt="${locale === 'en' ? 'RGB image' : 'RGB-изображение'} ${image.imageIndex}">` : `<span>${locale === 'en' ? 'No thumbnail' : 'Нет миниатюры'}</span>`}
         </div>
         <div>
-          <h3>RGB-изображение #${image.imageIndex}</h3>
-          <p>Страница ${image.page}. Это изображение сохранено в RGB, его нужно перевести в CMYK перед печатью.</p>
+          <h3>${locale === 'en' ? 'RGB image' : 'RGB-изображение'} #${image.imageIndex}</h3>
+          <p>${locale === 'en' ? `Page ${image.page}. This image is stored in RGB and should be converted to CMYK before print.` : `Страница ${image.page}. Это изображение сохранено в RGB, его нужно перевести в CMYK перед печатью.`}</p>
           ${
             image.widthPx && image.heightPx
-              ? `<p class="muted">Размер исходника: ${image.widthPx} x ${image.heightPx} px${image.xPpi && image.yPpi ? `, ${image.xPpi} x ${image.yPpi} DPI` : ''}.</p>`
+              ? `<p class="muted">${locale === 'en' ? 'Source size' : 'Размер исходника'}: ${image.widthPx} x ${image.heightPx} px${image.xPpi && image.yPpi ? `, ${image.xPpi} x ${image.yPpi} DPI` : ''}.</p>`
               : ''
           }
         </div>
@@ -281,34 +448,34 @@ function renderRgbVisuals(issue: Issue, previewUrl: string | undefined): string 
     .map((page) => {
       const preview = baseUrl ? pagePreviewUrl(baseUrl, page) : undefined;
       return `<article class="rgb-page-card">
-        <h3>Страница ${page}</h3>
-        ${preview ? `<img class="page-preview" src="${escapeHtml(preview)}" alt="Страница ${page} с RGB-объектами">` : ''}
+        <h3>${locale === 'en' ? 'Page' : 'Страница'} ${page}</h3>
+        ${preview ? `<img class="page-preview" src="${escapeHtml(preview)}" alt="${locale === 'en' ? `Page ${page} with RGB objects` : `Страница ${page} с RGB-объектами`}">` : ''}
       </article>`;
     })
     .join('');
 
   if (!imageCards && !pageCards) {
     return `<div class="rgb-visual-list">
-      <strong>Где искать RGB</strong>
-      <p class="muted">PDF сообщает, что RGB есть, но текущими инструментами не удалось получить понятный фрагмент. Проверьте экспорт PDF: включите конвертацию всех цветов в CMYK.</p>
+      <strong>${locale === 'en' ? 'Where to find RGB' : 'Где искать RGB'}</strong>
+      <p class="muted">${locale === 'en' ? 'The PDF reports RGB content, but the current tools could not extract a clear fragment. Check PDF export settings and enable conversion of all colors to CMYK.' : 'PDF сообщает, что RGB есть, но текущими инструментами не удалось получить понятный фрагмент. Проверьте экспорт PDF: включите конвертацию всех цветов в CMYK.'}</p>
     </div>`;
   }
 
   return `<div class="rgb-visual-list">
-    <strong>Где искать RGB</strong>
-    <p class="muted">Ниже показаны страницы и, если удалось извлечь, сами изображения в RGB. Точные координаты RGB-векторов MVP пока не определяет.</p>
+    <strong>${locale === 'en' ? 'Where to find RGB' : 'Где искать RGB'}</strong>
+    <p class="muted">${locale === 'en' ? 'Pages and extracted RGB images are shown below when available. Exact coordinates for RGB vectors are not detected yet.' : 'Ниже показаны страницы и, если удалось извлечь, сами изображения в RGB. Точные координаты RGB-векторов MVP пока не определяет.'}</p>
     ${pageCards ? `<div class="rgb-page-grid">${pageCards}</div>` : ''}
     ${imageCards ? `<div class="rgb-grid">${imageCards}</div>` : ''}
   </div>`;
 }
 
-function renderPreview(previewUrl: string | undefined): string {
+function renderPreview(previewUrl: string | undefined, locale: Locale): string {
   if (!previewUrl) return '';
-  return `<h2>Preview первой страницы</h2>
-    <img class="preview" src="${escapeHtml(previewUrl)}" alt="Preview первой страницы">`;
+  return `<h2>${locale === 'en' ? 'First page preview' : 'Preview первой страницы'}</h2>
+    <img class="preview" src="${escapeHtml(previewUrl)}" alt="${locale === 'en' ? 'First page preview' : 'Preview первой страницы'}">`;
 }
 
-function renderPageBreakdown(report: PreflightReport, displayIssues: DisplayIssue[], previewUrl: string | undefined): string {
+function renderPageBreakdown(report: PreflightReport, displayIssues: DisplayIssue[], previewUrl: string | undefined, locale: Locale): string {
   const baseUrl = jobBaseUrl(previewUrl);
   if (!baseUrl || report.document.pageSizes.length === 0) return '';
 
@@ -321,12 +488,12 @@ function renderPageBreakdown(report: PreflightReport, displayIssues: DisplayIssu
       const preview = pagePreviewUrl(baseUrl, page.page);
 
       return `<article class="page-card">
-        <h3>Страница ${page.page}</h3>
-        ${preview ? `<img class="page-preview" src="${escapeHtml(preview)}" alt="Preview страницы ${page.page}">` : ''}
+        <h3>${locale === 'en' ? 'Page' : 'Страница'} ${page.page}</h3>
+        ${preview ? `<img class="page-preview" src="${escapeHtml(preview)}" alt="${locale === 'en' ? `Page ${page.page} preview` : `Preview страницы ${page.page}`}">` : ''}
         ${
           pageIssues.length > 0
-            ? `<p class="muted">Замечаний на странице: ${pageIssues.length}</p><ul>${rows}</ul>`
-            : '<p class="muted">На этой странице локальных замечаний нет.</p>'
+            ? `<p class="muted">${locale === 'en' ? 'Issues on this page' : 'Замечаний на странице'}: ${pageIssues.length}</p><ul>${rows}</ul>`
+            : `<p class="muted">${locale === 'en' ? 'No local issues on this page.' : 'На этой странице локальных замечаний нет.'}</p>`
         }
       </article>`;
     })
@@ -335,18 +502,18 @@ function renderPageBreakdown(report: PreflightReport, displayIssues: DisplayIssu
   const documentIssues = displayIssues.filter((displayIssue) => issuePage(displayIssue) === undefined);
   const documentBlock =
     documentIssues.length > 0
-      ? `<p class="muted">Есть замечания ко всему документу: ${documentIssues
+      ? `<p class="muted">${locale === 'en' ? 'Document-wide issues' : 'Есть замечания ко всему документу'}: ${documentIssues
           .map((displayIssue) => `<a href="#issue-${displayIssue.number}">#${displayIssue.number}</a>`)
           .join(', ')}.</p>`
       : '';
 
-  return `<h2>Разбор по страницам</h2>
-    <p class="muted">Каждая страница показана отдельно. Под preview перечислены замечания, которые относятся именно к этой странице.</p>
+  return `<h2>${locale === 'en' ? 'Page-by-page breakdown' : 'Разбор по страницам'}</h2>
+    <p class="muted">${locale === 'en' ? 'Each page is shown separately. Issues specific to the page are listed below its preview.' : 'Каждая страница показана отдельно. Под preview перечислены замечания, которые относятся именно к этой странице.'}</p>
     <div class="page-grid">${cards}</div>
     ${documentBlock}`;
 }
 
-function renderImageCards(displayIssues: DisplayIssue[]): string {
+function renderImageCards(displayIssues: DisplayIssue[], locale: Locale): string {
   const imageIssues = displayIssues.filter((displayIssue) => displayIssue.issue.code === 'LOW_IMAGE_DPI');
   if (imageIssues.length === 0) return '';
 
@@ -356,28 +523,40 @@ function renderImageCards(displayIssues: DisplayIssue[]): string {
         <div class="thumb">
           ${
             displayIssue.thumbnailUrl
-              ? `<img src="${escapeHtml(displayIssue.thumbnailUrl)}" alt="Картинка #${displayIssue.imageIndex}">`
-              : '<span>Нет миниатюры</span>'
+              ? `<img src="${escapeHtml(displayIssue.thumbnailUrl)}" alt="${locale === 'en' ? 'Image' : 'Картинка'} #${displayIssue.imageIndex}">`
+              : `<span>${locale === 'en' ? 'No thumbnail' : 'Нет миниатюры'}</span>`
           }
         </div>
         <div>
           <h3><span class="issue-number">${displayIssue.number}</span>${escapeHtml(displayIssue.title)}</h3>
           <p>${escapeHtml(displayIssue.message)}</p>
-          <a href="#issue-${displayIssue.number}">Открыть замечание</a>
+          <a href="#issue-${displayIssue.number}">${locale === 'en' ? 'Open issue' : 'Открыть замечание'}</a>
         </div>
       </article>`
     )
     .join('');
 
-  return `<h2>Проблемные картинки</h2>
-    <p class="muted">Ниже показаны сами изображения, которые не проходят по разрешению. Ориентируйтесь на миниатюру, номер страницы и номер замечания.</p>
+  return `<h2>${locale === 'en' ? 'Problem images' : 'Проблемные картинки'}</h2>
+    <p class="muted">${locale === 'en' ? 'Images that fail the resolution check are shown below. Use the thumbnail, page number, and issue number to find them.' : 'Ниже показаны сами изображения, которые не проходят по разрешению. Ориентируйтесь на миниатюру, номер страницы и номер замечания.'}</p>
     <div class="image-grid">${cards}</div>`;
 }
 
-function renderSpotHelp(report: PreflightReport): string {
+function renderSpotHelp(report: PreflightReport, locale: Locale): string {
   const spots = meaningfulSpotColors(report.document.spotColors);
   if (spots.length === 0) return '';
   const spotList = spots.map((value) => `<span class="chip">${escapeHtml(value)}</span>`).join('');
+
+  if (locale === 'en') {
+    return `<section class="help-box">
+    <h2>What spot colors are and how to avoid surprises</h2>
+    <p>Spot colors are not regular CMYK colors: they are separate inks or technical channels. They are used for Pantone colors, white ink, varnish, foil, die cutting, CutContour, and other special operations.</p>
+    <p>If no separate ink or technical layer is planned, spot colors can create extra plates or production errors.</p>
+    <p><strong>Found in this PDF:</strong></p>
+    <div class="chips">${spotList}</div>
+    <p><strong>How to avoid it:</strong> in Illustrator/InDesign, check Swatches and convert unnecessary spot colors to Process CMYK. During PDF export, enable color conversion to CMYK unless the print profile requires Pantone, white ink, varnish, or a cutting contour.</p>
+    <p>If the spot color is intentional, keep it and confirm the exact name with production. Cutting layers often use names like CutContour, Dieline, or DieCut.</p>
+  </section>`;
+  }
 
   return `<section class="help-box">
     <h2>Что такое spot colors и как их избежать</h2>
@@ -475,7 +654,7 @@ export function renderHtmlReport(report: PreflightReport, optionsOrPreviewUrl?: 
     typeof optionsOrPreviewUrl === 'string' ? { previewUrl: optionsOrPreviewUrl } : (optionsOrPreviewUrl ?? {});
   const locale = options.locale ?? 'ru';
   const previewUrl = options.previewUrl;
-  const displayIssues = buildDisplayIssues(report, previewUrl);
+  const displayIssues = buildDisplayIssues(report, previewUrl, locale);
   const imageIssueRows = displayIssues
     .filter((displayIssue) => displayIssue.issue.code === 'LOW_IMAGE_DPI')
     .map(
@@ -487,6 +666,8 @@ export function renderHtmlReport(report: PreflightReport, optionsOrPreviewUrl?: 
           </div>
           ${renderIssueStatusControl(displayIssue, options)}
           <p>${escapeHtml(displayIssue.message)}</p>
+          ${displayIssue.fixHint ? `<p class="hint">${escapeHtml(displayIssue.fixHint)}</p>` : ''}
+          ${renderTechnicalDetails(displayIssue.issue, locale)}
         </article>`
     )
     .join('');
@@ -502,8 +683,9 @@ export function renderHtmlReport(report: PreflightReport, optionsOrPreviewUrl?: 
           </div>
           ${renderIssueStatusControl(displayIssue, options)}
           <p>${escapeHtml(displayIssue.message)}</p>
-          ${renderRgbVisuals(displayIssue.issue, previewUrl)}
-          ${displayIssue.issue.fixHint ? `<p class="hint">${escapeHtml(displayIssue.issue.fixHint)}</p>` : ''}
+          ${renderRgbVisuals(displayIssue.issue, previewUrl, locale)}
+          ${displayIssue.fixHint ? `<p class="hint">${escapeHtml(displayIssue.fixHint)}</p>` : ''}
+          ${renderTechnicalDetails(displayIssue.issue, locale)}
         </article>`
     )
     .join('');
@@ -613,10 +795,10 @@ export function renderHtmlReport(report: PreflightReport, optionsOrPreviewUrl?: 
     ${renderShareBoxWithRetention(options)}
     ${renderReportToolbar(report, displayIssues.length, locale)}
 
-    ${renderPreview(previewUrl)}
-    ${renderPageBreakdown(report, displayIssues, previewUrl)}
-    ${renderImageCards(displayIssues)}
-    ${renderSpotHelp(report)}
+    ${renderPreview(previewUrl, locale)}
+    ${renderPageBreakdown(report, displayIssues, previewUrl, locale)}
+    ${renderImageCards(displayIssues, locale)}
+    ${renderSpotHelp(report, locale)}
 
     ${imageIssueRows ? `<h2>${locale === 'en' ? 'What to fix on pages' : 'Что исправить на страницах'}</h2>${imageIssueRows}` : ''}
     ${issueRows ? `<h2>${locale === 'en' ? 'Document-wide issues' : 'Замечания ко всему документу'}</h2>${issueRows}` : ''}

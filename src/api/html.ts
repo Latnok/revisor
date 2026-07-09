@@ -1,4 +1,5 @@
 import { escapeHtml } from '../reports/renderHtmlReport.js';
+import { languageSwitcherUrl, profileLocaleText, type Locale } from '../i18n.js';
 
 type ProfileView = {
   id: string;
@@ -30,6 +31,87 @@ type ProcessingLogView = {
   createdAt: Date;
   updatedAt: Date;
 };
+
+const UI = {
+  ru: {
+    siteDescription:
+      'pre-press.pro автоматически проверяет PDF-макеты перед печатью: цвета, шрифты, вылеты, изображения, технические слои и готовность файла к производству.',
+    socialTitle: 'pre-press.pro — автоматическая проверка макетов перед печатью',
+    socialImageAlt: 'pre-press.pro: автоматическая проверка макетов перед печатью',
+    navUpload: 'Загрузка',
+    navProfiles: 'Профили',
+    navLogs: 'Логи',
+    language: 'Язык',
+    uploadTitle: 'Проверить PDF перед печатью',
+    profilesTitle: 'Профили типографий',
+    newProfileTitle: 'Новый профиль',
+    logsTitle: 'Логи обработки',
+    standardProfile: 'Стандартный',
+    customProfile: 'Пользовательский',
+    profile: 'Профиль',
+    type: 'Тип',
+    description: 'Описание',
+    actions: 'Действия',
+    open: 'Открыть',
+    back: 'Назад',
+    downloadJson: 'Скачать JSON',
+    searchProfiles: 'Поиск по профилям',
+    all: 'Все',
+    builtin: 'Стандартные',
+    custom: 'Пользовательские',
+    currentLanguage: 'Текущий язык',
+    russian: 'RU',
+    english: 'EN',
+    allLanguages: 'Все языки',
+    nothingFound: 'Ничего не найдено.',
+    technicalJson: 'Технический JSON',
+    keyParameters: 'Ключевые параметры',
+    activeChecks: 'Активные проверки',
+    additional: 'Дополнительно',
+    printProfile: 'print profile',
+    anySize: 'any size',
+    cmykOnly: 'CMYK only'
+  },
+  en: {
+    siteDescription:
+      'pre-press.pro automatically checks print-ready PDF files: colors, fonts, bleed, images, technical layers and production readiness.',
+    socialTitle: 'pre-press.pro — automated preflight checks for print files',
+    socialImageAlt: 'pre-press.pro: automated preflight checks for print files',
+    navUpload: 'Upload',
+    navProfiles: 'Profiles',
+    navLogs: 'Logs',
+    language: 'Language',
+    uploadTitle: 'Check a PDF before print',
+    profilesTitle: 'Print profiles',
+    newProfileTitle: 'New profile',
+    logsTitle: 'Processing logs',
+    standardProfile: 'Standard',
+    customProfile: 'Custom',
+    profile: 'Profile',
+    type: 'Type',
+    description: 'Description',
+    actions: 'Actions',
+    open: 'Open',
+    back: 'Back',
+    downloadJson: 'Download JSON',
+    searchProfiles: 'Search profiles',
+    all: 'All',
+    builtin: 'Standard',
+    custom: 'Custom',
+    currentLanguage: 'Current language',
+    russian: 'RU',
+    english: 'EN',
+    allLanguages: 'All languages',
+    nothingFound: 'Nothing found.',
+    technicalJson: 'Technical JSON',
+    keyParameters: 'Key parameters',
+    activeChecks: 'Active checks',
+    additional: 'Additional',
+    printProfile: 'print profile',
+    anySize: 'any size',
+    cmykOnly: 'CMYK only'
+  }
+} satisfies Record<Locale, Record<string, string>>;
 
 const SITE_DESCRIPTION =
   'pre-press.pro автоматически проверяет PDF-макеты перед печатью: цвета, шрифты, вылеты, изображения, технические слои и готовность файла к производству.';
@@ -75,8 +157,9 @@ function stringArrayFromRecord(record: Record<string, unknown>, key: string): st
   return Array.isArray(value) ? value.map(String).filter(Boolean) : [];
 }
 
-function profileUiSummary(profile: ProfileView): ProfileUiSummary {
+function profileUiSummary(profile: ProfileView, locale: Locale = 'ru'): ProfileUiSummary {
   const config = asRecord(profile.config);
+  const localized = profileLocaleText(profile, locale);
   const page = asRecord(config.page);
   const bleed = asRecord(config.bleed);
   const safeMargin = asRecord(config.safeMargin);
@@ -99,11 +182,11 @@ function profileUiSummary(profile: ProfileView): ProfileUiSummary {
   const maxSpots = numberFromRecord(colors, 'maxSpotColors');
 
   if (width && height) values.push({ key: 'format', value: `${width} x ${height} mm` });
-  else if (boolFromRecord(page, 'allowAnySize')) values.push({ key: 'format', value: 'any size' });
+  else if (boolFromRecord(page, 'allowAnySize')) values.push({ key: 'format', value: UI[locale].anySize });
   if (bleedMm !== undefined) values.push({ key: 'bleed', value: `${bleedMm} mm` });
   if (safeMm !== undefined) values.push({ key: 'safe', value: `${safeMm} mm` });
   if (minDpi !== undefined) values.push({ key: 'dpi', value: `${minDpi} DPI` });
-  if (boolFromRecord(colors, 'forbidRgb')) values.push({ key: 'color', value: 'CMYK only' });
+  if (boolFromRecord(colors, 'forbidRgb')) values.push({ key: 'color', value: UI[locale].cmykOnly });
   if (tac !== undefined) values.push({ key: 'tac', value: `${tac}%` });
   if (maxSpots !== undefined) values.push({ key: 'spots', value: `${maxSpots}` });
   if (boolFromRecord(pdf, 'requirePdfX')) values.push({ key: 'pdfx', value: stringArrayFromRecord(pdf, 'allowedStandards').join(', ') || 'required' });
@@ -119,31 +202,32 @@ function profileUiSummary(profile: ProfileView): ProfileUiSummary {
   if (stringArrayFromRecord(technicalLayers, 'required').length > 0 || stringArrayFromRecord(dieline, 'spotNames').length > 0) checks.push('dieline');
 
   return {
-    name: profile.name,
-    description: profile.description ?? (typeof config.description === 'string' ? config.description : ''),
-    type: typeof config.type === 'string' ? config.type.replaceAll('_', ' ') : 'print profile',
+    name: localized.name,
+    description: localized.description,
+    type: typeof config.type === 'string' ? config.type.replaceAll('_', ' ') : UI[locale].printProfile,
     values,
     checks: [...new Set(checks)]
   };
 }
 
-function profileValueLabel(key: string): string {
-  const labels: Record<string, string> = {
-    format: '\u0424\u043e\u0440\u043c\u0430\u0442',
+function profileValueLabel(key: string, locale: Locale = 'ru'): string {
+  const labels: Record<Locale, Record<string, string>> = {
+    ru: { format: '\u0424\u043e\u0440\u043c\u0430\u0442',
     bleed: 'Bleed',
     safe: '\u041e\u0442\u0441\u0442\u0443\u043f',
     dpi: 'DPI',
     color: '\u0426\u0432\u0435\u0442',
     tac: 'TAC',
     spots: 'Spot colors',
-    pdfx: 'PDF/X'
+    pdfx: 'PDF/X' },
+    en: { format: 'Format', bleed: 'Bleed', safe: 'Safe margin', dpi: 'DPI', color: 'Color', tac: 'TAC', spots: 'Spot colors', pdfx: 'PDF/X' }
   };
-  return labels[key] ?? key;
+  return labels[locale][key] ?? key;
 }
 
-function profileCheckLabel(key: string): string {
-  const labels: Record<string, string> = {
-    fonts: '\u0428\u0440\u0438\u0444\u0442\u044b',
+function profileCheckLabel(key: string, locale: Locale = 'ru'): string {
+  const labels: Record<Locale, Record<string, string>> = {
+    ru: { fonts: '\u0428\u0440\u0438\u0444\u0442\u044b',
     rgb: 'RGB',
     bleed: 'Bleed',
     safe: '\u041e\u0442\u0441\u0442\u0443\u043f',
@@ -151,41 +235,47 @@ function profileCheckLabel(key: string): string {
     tac: 'TAC',
     spots: 'Spot colors',
     cut: 'CutContour',
-    dieline: 'Dieline'
+    dieline: 'Dieline' },
+    en: { fonts: 'Fonts', rgb: 'RGB', bleed: 'Bleed', safe: 'Safe margin', images: 'DPI', tac: 'TAC', spots: 'Spot colors', cut: 'CutContour', dieline: 'Dieline' }
   };
-  return labels[key] ?? key;
+  return labels[locale][key] ?? key;
 }
-export function layout(title: string, body: string): string {
+export function layout(title: string, body: string, locale: Locale = 'ru', currentUrl = '/'): string {
+  const t = UI[locale];
+  const description = t.siteDescription;
+  const socialTitle = t.socialTitle;
+  const socialImageAlt = t.socialImageAlt;
+  const ogLocale = locale === 'en' ? 'en_US' : 'ru_RU';
   return `<!doctype html>
-<html lang="ru">
+<html lang="${locale}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(title)}</title>
   <meta name="application-name" content="pre-press.pro">
-  <meta name="description" content="${escapeHtml(SITE_DESCRIPTION)}">
+  <meta name="description" content="${escapeHtml(description)}">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="${SITE_URL}/">
   <link rel="image_src" href="${SITE_SOCIAL_IMAGE}">
   <meta property="og:type" content="website">
-  <meta property="og:locale" content="ru_RU">
+  <meta property="og:locale" content="${ogLocale}">
   <meta property="og:url" content="${SITE_URL}/">
   <meta property="og:site_name" content="pre-press.pro">
-  <meta property="og:title" content="${escapeHtml(SITE_SOCIAL_TITLE)}">
-  <meta property="og:description" content="${escapeHtml(SITE_DESCRIPTION)}">
+  <meta property="og:title" content="${escapeHtml(socialTitle)}">
+  <meta property="og:description" content="${escapeHtml(description)}">
   <meta property="og:image" content="${SITE_SOCIAL_IMAGE}">
   <meta property="og:image:secure_url" content="${SITE_SOCIAL_IMAGE}">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="${escapeHtml(SITE_SOCIAL_IMAGE_ALT)}">
+  <meta property="og:image:alt" content="${escapeHtml(socialImageAlt)}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:domain" content="pre-press.pro">
   <meta name="twitter:url" content="${SITE_URL}/">
-  <meta name="twitter:title" content="${escapeHtml(SITE_SOCIAL_TITLE)}">
-  <meta name="twitter:description" content="${escapeHtml(SITE_DESCRIPTION)}">
+  <meta name="twitter:title" content="${escapeHtml(socialTitle)}">
+  <meta name="twitter:description" content="${escapeHtml(description)}">
   <meta name="twitter:image" content="${SITE_SOCIAL_IMAGE}">
-  <meta name="twitter:image:alt" content="${escapeHtml(SITE_SOCIAL_IMAGE_ALT)}">
+  <meta name="twitter:image:alt" content="${escapeHtml(socialImageAlt)}">
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
@@ -224,6 +314,10 @@ export function layout(title: string, body: string): string {
     .brand-pro { color:var(--ok); }
     nav a { color:rgba(255,255,255,.82); text-decoration:none; margin-left:10px; padding:7px 10px; border-radius:8px; font-size:14px; font-weight:650; }
     nav a:hover { background:rgba(255,255,255,.1); color:#fff; }
+    .nav-links { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+    .language-switcher { display:inline-flex; align-items:center; gap:4px; margin-left:10px; padding:3px; border:1px solid rgba(255,255,255,.18); border-radius:999px; background:rgba(255,255,255,.08); }
+    .language-switcher a { margin:0; padding:4px 8px; border-radius:999px; font-size:12px; font-weight:800; }
+    .language-switcher a.active { background:#fff; color:var(--accent); }
     main { max-width:1320px; margin:0 auto; padding:24px 28px 42px; }
     section, .panel { background:var(--paper); border:1px solid rgba(226,232,240,.9); border-radius:8px; padding:22px; margin-bottom:18px; box-shadow:var(--shadow); }
     h1 { margin:0 0 18px; font-size:28px; line-height:1.15; letter-spacing:0; font-weight:700; }
@@ -386,17 +480,19 @@ export function layout(title: string, body: string): string {
   </style>
 </head>
 <body>
-  <header><nav><a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><img src="/logo-symbol.svg" alt=""></span><span>pre-press<span class="brand-pro">.pro</span></span></a><div><a href="/">Загрузка</a><a href="/profiles">Профили</a><a href="/logs">Логи</a></div></nav></header>
+  <header><nav><a class="brand" href="/?lang=${locale}"><span class="brand-mark" aria-hidden="true"><img src="/logo-symbol.svg" alt=""></span><span>pre-press<span class="brand-pro">.pro</span></span></a><div class="nav-links"><a href="/?lang=${locale}">${escapeHtml(t.navUpload)}</a><a href="/profiles?lang=${locale}">${escapeHtml(t.navProfiles)}</a><a href="/logs?lang=${locale}">${escapeHtml(t.navLogs)}</a><span class="language-switcher" aria-label="${escapeHtml(t.language)}"><a class="${locale === 'ru' ? 'active' : ''}" href="${escapeHtml(languageSwitcherUrl(currentUrl, 'ru'))}">RU</a><a class="${locale === 'en' ? 'active' : ''}" href="${escapeHtml(languageSwitcherUrl(currentUrl, 'en'))}">EN</a></span></div></nav></header>
   <main>${body}</main>
 </body>
 </html>`;
 }
 
-export function uploadPage(profiles: ProfileView[]): string {
-  const options = profiles
-    .map((profile) => `<option value="${escapeHtml(profile.id)}">${escapeHtml(profile.name)}</option>`)
+export function uploadPage(profiles: ProfileView[], locale: Locale = 'ru', currentUrl = '/'): string {
+  const t = UI[locale];
+  const visibleProfiles = profiles.filter((profile) => profileLocaleText(profile, locale).hasLocale || !asRecord(profile.config).locales);
+  const options = visibleProfiles
+    .map((profile) => `<option value="${escapeHtml(profile.id)}">${escapeHtml(profileLocaleText(profile, locale).name)}</option>`)
     .join('');
-  const profileData = Object.fromEntries(profiles.map((profile) => [profile.id, profileUiSummary(profile)]));
+  const profileData = Object.fromEntries(visibleProfiles.map((profile) => [profile.id, profileUiSummary(profile, locale)]));
 
   return layout(
     'Проверка PDF для печати',
@@ -426,6 +522,7 @@ export function uploadPage(profiles: ProfileView[]): string {
           <h2>Загрузить макет</h2>
           <p class="muted">Выберите PDF и профиль проверки. Результат появится только после анализа файла.</p>
           <form id="upload-form" action="/jobs" method="post" enctype="multipart/form-data">
+            <input type="hidden" name="language" value="${locale}">
             <label class="drop-zone" for="file" data-drop-zone>
               <span class="drop-zone-icon" aria-hidden="true">PDF</span>
               <strong>&#1055;&#1077;&#1088;&#1077;&#1090;&#1072;&#1097;&#1080;&#1090;&#1077; PDF &#1089;&#1102;&#1076;&#1072;</strong>
@@ -574,27 +671,34 @@ export function uploadPage(profiles: ProfileView[]): string {
           button.textContent = 'Загружаем PDF...';
         }
       });
-    </script>`
+    </script>`,
+    locale,
+    currentUrl
   );
 }
 
-export function profilesPage(profiles: ProfileView[]): string {
+export function profilesPage(profiles: ProfileView[], locale: Locale = 'ru', currentUrl = '/'): string {
+  const t = UI[locale];
   const rows = profiles
     .map((profile) => {
-      const summary = profileUiSummary(profile);
+      const localized = profileLocaleText(profile, locale);
+      const summary = profileUiSummary(profile, locale);
       const kind = profile.isBuiltin ? 'builtin' : 'custom';
-      const searchText = [profile.name, profile.description ?? '', summary.type, ...summary.values.map((item) => `${item.key} ${item.value}`), ...summary.checks].join(' ').toLowerCase();
-      const values = summary.values.slice(0, 6).map((item) => `<span>${escapeHtml(profileValueLabel(item.key))}: ${escapeHtml(item.value)}</span>`).join('');
-      const checks = summary.checks.slice(0, 6).map((item) => `<span>${escapeHtml(profileCheckLabel(item))}</span>`).join('');
-      return `<tr data-profile-row data-profile-kind="${escapeHtml(kind)}" data-profile-search="${escapeHtml(searchText)}">
+      const config = asRecord(profile.config);
+      const locales = asRecord(config.locales);
+      const languages = ['ru', 'en'].filter((key) => asRecord(locales[key]).name || asRecord(locales[key]).description).join(',');
+      const searchText = [localized.name, localized.description, summary.type, ...summary.values.map((item) => `${item.key} ${item.value}`), ...summary.checks].join(' ').toLowerCase();
+      const values = summary.values.slice(0, 6).map((item) => `<span>${escapeHtml(profileValueLabel(item.key, locale))}: ${escapeHtml(item.value)}</span>`).join('');
+      const checks = summary.checks.slice(0, 6).map((item) => `<span>${escapeHtml(profileCheckLabel(item, locale))}</span>`).join('');
+      return `<tr data-profile-row data-profile-kind="${escapeHtml(kind)}" data-profile-languages="${escapeHtml(languages)}" data-profile-search="${escapeHtml(searchText)}">
         <td>
-          <a href="/profiles/${escapeHtml(profile.id)}"><strong>${escapeHtml(profile.name)}</strong></a>
+          <a href="/profiles/${escapeHtml(profile.id)}?lang=${locale}"><strong>${escapeHtml(localized.name)}</strong></a>
           <div class="muted">${escapeHtml(summary.type)}</div>
           <div class="profile-values">${values || checks || `<span>custom</span>`}</div>
         </td>
-        <td>${profile.isBuiltin ? '&#1057;&#1090;&#1072;&#1085;&#1076;&#1072;&#1088;&#1090;&#1085;&#1099;&#1081;' : '&#1055;&#1086;&#1083;&#1100;&#1079;&#1086;&#1074;&#1072;&#1090;&#1077;&#1083;&#1100;&#1089;&#1082;&#1080;&#1081;'}</td>
-        <td>${escapeHtml(profile.description ?? summary.description ?? '')}</td>
-        <td><div class="profile-actions"><a class="button" href="/profiles/${escapeHtml(profile.id)}">&#1054;&#1090;&#1082;&#1088;&#1099;&#1090;&#1100;</a><a class="button secondary" href="/profiles/${escapeHtml(profile.id)}/json">JSON</a></div></td>
+        <td>${escapeHtml(profile.isBuiltin ? t.standardProfile : t.customProfile)}</td>
+        <td>${escapeHtml(localized.description || summary.description || '')}</td>
+        <td><div class="profile-actions"><a class="button" href="/profiles/${escapeHtml(profile.id)}?lang=${locale}">${escapeHtml(t.open)}</a><a class="button secondary" href="/profiles/${escapeHtml(profile.id)}/json">JSON</a></div></td>
       </tr>`;
     })
     .join('');
@@ -602,21 +706,27 @@ export function profilesPage(profiles: ProfileView[]): string {
   return layout(
     '\u041f\u0440\u043e\u0444\u0438\u043b\u0438',
     `<section>
-      <h1>&#1055;&#1088;&#1086;&#1092;&#1080;&#1083;&#1080; &#1090;&#1080;&#1087;&#1086;&#1075;&#1088;&#1072;&#1092;&#1080;&#1081;</h1>
-      <div class="actions"><a class="button" href="/profiles/new">&#1044;&#1086;&#1073;&#1072;&#1074;&#1080;&#1090;&#1100; &#1087;&#1088;&#1086;&#1092;&#1080;&#1083;&#1100;</a></div>
+      <h1>${escapeHtml(t.profilesTitle)}</h1>
+      <div class="actions"><a class="button" href="/profiles/new?lang=${locale}">${locale === 'en' ? 'Add profile' : '&#1044;&#1086;&#1073;&#1072;&#1074;&#1080;&#1090;&#1100; &#1087;&#1088;&#1086;&#1092;&#1080;&#1083;&#1100;'}</a></div>
       <div class="profile-list-toolbar">
         <div>
-          <label for="profile-search">&#1055;&#1086;&#1080;&#1089;&#1082; &#1087;&#1086; &#1087;&#1088;&#1086;&#1092;&#1080;&#1083;&#1103;&#1084;</label>
+          <label for="profile-search">${escapeHtml(t.searchProfiles)}</label>
           <input id="profile-search" data-profile-search-input type="search" placeholder="Digital, flexo, A5, DPI, TAC">
         </div>
         <div class="profile-filter-buttons" aria-label="Profile filters">
-          <button class="profile-filter-button active" type="button" data-profile-filter="all">&#1042;&#1089;&#1077;</button>
-          <button class="profile-filter-button" type="button" data-profile-filter="builtin">&#1057;&#1090;&#1072;&#1085;&#1076;&#1072;&#1088;&#1090;&#1085;&#1099;&#1077;</button>
-          <button class="profile-filter-button" type="button" data-profile-filter="custom">&#1055;&#1086;&#1083;&#1100;&#1079;&#1086;&#1074;&#1072;&#1090;&#1077;&#1083;&#1100;&#1089;&#1082;&#1080;&#1077;</button>
+          <button class="profile-filter-button active" type="button" data-profile-filter="all">${escapeHtml(t.all)}</button>
+          <button class="profile-filter-button" type="button" data-profile-filter="builtin">${escapeHtml(t.builtin)}</button>
+          <button class="profile-filter-button" type="button" data-profile-filter="custom">${escapeHtml(t.custom)}</button>
+        </div>
+        <div class="profile-filter-buttons" aria-label="Profile language filters">
+          <button class="profile-filter-button active" type="button" data-profile-language-filter="current">${escapeHtml(t.currentLanguage)}</button>
+          <button class="profile-filter-button" type="button" data-profile-language-filter="ru">${escapeHtml(t.russian)}</button>
+          <button class="profile-filter-button" type="button" data-profile-language-filter="en">${escapeHtml(t.english)}</button>
+          <button class="profile-filter-button" type="button" data-profile-language-filter="all">${escapeHtml(t.allLanguages)}</button>
         </div>
       </div>
-      <table><thead><tr><th>&#1055;&#1088;&#1086;&#1092;&#1080;&#1083;&#1100;</th><th>&#1058;&#1080;&#1087;</th><th>&#1054;&#1087;&#1080;&#1089;&#1072;&#1085;&#1080;&#1077;</th><th>&#1044;&#1077;&#1081;&#1089;&#1090;&#1074;&#1080;&#1103;</th></tr></thead><tbody>${rows}</tbody></table>
-      <p class="muted table-empty" data-profile-empty hidden>&#1053;&#1080;&#1095;&#1077;&#1075;&#1086; &#1085;&#1077; &#1085;&#1072;&#1081;&#1076;&#1077;&#1085;&#1086;.</p>
+      <table><thead><tr><th>${escapeHtml(t.profile)}</th><th>${escapeHtml(t.type)}</th><th>${escapeHtml(t.description)}</th><th>${escapeHtml(t.actions)}</th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="muted table-empty" data-profile-empty hidden>${escapeHtml(t.nothingFound)}</p>
     </section>
     <section>
       <h2>&#1047;&#1072;&#1075;&#1088;&#1091;&#1079;&#1080;&#1090;&#1100; &#1087;&#1088;&#1086;&#1092;&#1080;&#1083;&#1100; &#1080;&#1079; JSON</h2>
@@ -632,13 +742,17 @@ export function profilesPage(profiles: ProfileView[]): string {
       const profileRows = [...document.querySelectorAll('[data-profile-row]')];
       const profileEmpty = document.querySelector('[data-profile-empty]');
       let activeProfileFilter = 'all';
+      let activeProfileLanguageFilter = 'current';
+      const currentProfileLocale = '${locale}';
       function applyProfileFilters() {
         const query = (profileSearchInput?.value || '').trim().toLowerCase();
         let visible = 0;
         profileRows.forEach((row) => {
           const kindOk = activeProfileFilter === 'all' || row.dataset.profileKind === activeProfileFilter;
+          const languages = (row.dataset.profileLanguages || '').split(',').filter(Boolean);
+          const languageOk = activeProfileLanguageFilter === 'all' || languages.length === 0 || languages.includes(activeProfileLanguageFilter === 'current' ? currentProfileLocale : activeProfileLanguageFilter);
           const queryOk = !query || (row.dataset.profileSearch || '').includes(query);
-          const show = kindOk && queryOk;
+          const show = kindOk && languageOk && queryOk;
           row.hidden = !show;
           if (show) visible += 1;
         });
@@ -651,12 +765,21 @@ export function profilesPage(profiles: ProfileView[]): string {
           applyProfileFilters();
         });
       });
+      document.querySelectorAll('[data-profile-language-filter]').forEach((button) => {
+        button.addEventListener('click', () => {
+          activeProfileLanguageFilter = button.dataset.profileLanguageFilter || 'current';
+          document.querySelectorAll('[data-profile-language-filter]').forEach((item) => item.classList.toggle('active', item === button));
+          applyProfileFilters();
+        });
+      });
       profileSearchInput?.addEventListener('input', applyProfileFilters);
       applyProfileFilters();
-    </script>`
+    </script>`,
+    locale,
+    currentUrl
   );
 }
-export function processingLogsPage(logs: ProcessingLogView[]): string {
+export function processingLogsPage(logs: ProcessingLogView[], locale: Locale = 'ru', currentUrl = '/logs'): string {
   const rows = logs
     .map(
       (log) => `<tr>
@@ -681,11 +804,14 @@ export function processingLogsPage(logs: ProcessingLogView[]): string {
         <thead><tr><th>Начало</th><th>Обновлено</th><th>Статус</th><th>Файл</th><th>Размер</th><th>Fingerprint</th><th>Ссылка</th><th>Ошибка</th></tr></thead>
         <tbody>${rows || '<tr><td colspan="8">Логов пока нет.</td></tr>'}</tbody>
       </table>
-    </section>`
+    </section>`,
+    locale,
+    currentUrl
   );
 }
 
-export function newProfilePage(error?: string): string {
+export function newProfilePage(error?: string, locale: Locale = 'ru', currentUrl = '/profiles/new'): string {
+  const t = UI[locale];
   return layout(
     'Новый профиль',
     `<section>
@@ -928,73 +1054,79 @@ export function newProfilePage(error?: string): string {
       helpDialog?.addEventListener('click', (event) => {
         if (event.target === helpDialog) helpDialog.close();
       });
-    </script>`
+    </script>`,
+    locale,
+    currentUrl
   );
 }
 
-export function profilePage(profile: ProfileView): string {
-  const summary = profileUiSummary(profile);
+export function profilePage(profile: ProfileView, locale: Locale = 'ru', currentUrl = `/profiles/${profile.id}`): string {
+  const t = UI[locale];
+  const localized = profileLocaleText(profile, locale);
+  const summary = profileUiSummary(profile, locale);
   const values = summary.values
-    .map((item) => `<div class="summary-item"><span>${escapeHtml(profileValueLabel(item.key))}</span><strong>${escapeHtml(item.value)}</strong></div>`)
+    .map((item) => `<div class="summary-item"><span>${escapeHtml(profileValueLabel(item.key, locale))}</span><strong>${escapeHtml(item.value)}</strong></div>`)
     .join('');
-  const checks = summary.checks.map((item) => `<li>${escapeHtml(profileCheckLabel(item))}</li>`).join('');
+  const checks = summary.checks.map((item) => `<li>${escapeHtml(profileCheckLabel(item, locale))}</li>`).join('');
   const config = asRecord(profile.config);
   const technicalNotes = [
     config.pdf ? 'PDF/X / output intent' : undefined,
-    config.black ? '\u0427\u0435\u0440\u043d\u044b\u0439 \u0446\u0432\u0435\u0442' : undefined,
-    config.effects ? '\u042d\u0444\u0444\u0435\u043a\u0442\u044b \u0438 \u0441\u043b\u043e\u0438' : undefined,
-    config.lines ? '\u0422\u043e\u043b\u0449\u0438\u043d\u0430 \u043b\u0438\u043d\u0438\u0439' : undefined,
-    config.whiteInk ? '\u0411\u0435\u043b\u0438\u043b\u0430' : undefined,
-    config.specialFinishes ? '\u0421\u043f\u0435\u0446\u043e\u0442\u0434\u0435\u043b\u043a\u0430' : undefined
+    config.black ? (locale === 'en' ? 'Black policy' : 'Черный цвет') : undefined,
+    config.effects ? (locale === 'en' ? 'Effects and layers' : 'Эффекты и слои') : undefined,
+    config.lines ? (locale === 'en' ? 'Line width' : 'Толщина линий') : undefined,
+    config.whiteInk ? (locale === 'en' ? 'White ink' : 'Белила') : undefined,
+    config.specialFinishes ? (locale === 'en' ? 'Special finishes' : 'Спецотделка') : undefined
   ].filter(Boolean);
 
   return layout(
-    profile.name,
+    localized.name,
     `<section>
       <div class="profile-detail-head">
         <div>
-          <h1>${escapeHtml(profile.name)}</h1>
-          <p class="muted">${profile.isBuiltin ? '&#1057;&#1090;&#1072;&#1085;&#1076;&#1072;&#1088;&#1090;&#1085;&#1099;&#1081; &#1087;&#1088;&#1086;&#1092;&#1080;&#1083;&#1100;' : '&#1055;&#1086;&#1083;&#1100;&#1079;&#1086;&#1074;&#1072;&#1090;&#1077;&#1083;&#1100;&#1089;&#1082;&#1080;&#1081; &#1087;&#1088;&#1086;&#1092;&#1080;&#1083;&#1100;'}</p>
-          <p>${escapeHtml(profile.description ?? summary.description ?? '')}</p>
+          <h1>${escapeHtml(localized.name)}</h1>
+          <p class="muted">${escapeHtml(profile.isBuiltin ? t.standardProfile : t.customProfile)}</p>
+          <p>${escapeHtml(localized.description || summary.description || '')}</p>
           <div class="profile-detail-meta">
             <span>${escapeHtml(summary.type)}</span>
             <span>ID: ${escapeHtml(profile.id)}</span>
           </div>
         </div>
         <div class="profile-actions">
-          <a class="button secondary" href="/profiles">&#1053;&#1072;&#1079;&#1072;&#1076;</a>
-          <a class="button" href="/profiles/${escapeHtml(profile.id)}/json">&#1057;&#1082;&#1072;&#1095;&#1072;&#1090;&#1100; JSON</a>
+          <a class="button secondary" href="/profiles?lang=${locale}">${escapeHtml(t.back)}</a>
+          <a class="button" href="/profiles/${escapeHtml(profile.id)}/json">${escapeHtml(t.downloadJson)}</a>
         </div>
       </div>
 
       <div class="profile-detail-grid">
         <article class="profile-detail-card">
-          <h2>&#1050;&#1083;&#1102;&#1095;&#1077;&#1074;&#1099;&#1077; &#1087;&#1072;&#1088;&#1072;&#1084;&#1077;&#1090;&#1088;&#1099;</h2>
+          <h2>${escapeHtml(t.keyParameters)}</h2>
           <div class="profile-detail-values">${values || '<div class="summary-item"><span>Info</span><strong>Custom checks</strong></div>'}</div>
         </article>
         <article class="profile-detail-card">
-          <h2>&#1040;&#1082;&#1090;&#1080;&#1074;&#1085;&#1099;&#1077; &#1087;&#1088;&#1086;&#1074;&#1077;&#1088;&#1082;&#1080;</h2>
+          <h2>${escapeHtml(t.activeChecks)}</h2>
           <ul class="profile-check-list">${checks || '<li>custom</li>'}</ul>
         </article>
       </div>
 
       ${
         technicalNotes.length
-          ? `<div class="profile-detail-card"><h2>&#1044;&#1086;&#1087;&#1086;&#1083;&#1085;&#1080;&#1090;&#1077;&#1083;&#1100;&#1085;&#1086;</h2><ul class="profile-check-list">${technicalNotes.map((item) => `<li>${escapeHtml(String(item))}</li>`).join('')}</ul></div>`
+          ? `<div class="profile-detail-card"><h2>${escapeHtml(t.additional)}</h2><ul class="profile-check-list">${technicalNotes.map((item) => `<li>${escapeHtml(String(item))}</li>`).join('')}</ul></div>`
           : ''
       }
 
-      <h2>&#1058;&#1077;&#1093;&#1085;&#1080;&#1095;&#1077;&#1089;&#1082;&#1080;&#1081; JSON</h2>
+      <h2>${escapeHtml(t.technicalJson)}</h2>
       <pre>${escapeHtml(JSON.stringify(profile.config, null, 2))}</pre>
-    </section>`
+    </section>`,
+    locale,
+    currentUrl
   );
 }
 
-export function jobCreatedPage(jobId: string): string {
-  return jobStatusPage({ id: jobId, status: 'queued' });
+export function jobCreatedPage(jobId: string, locale: Locale = 'ru', currentUrl = `/jobs/${jobId}`): string {
+  return jobStatusPage({ id: jobId, status: 'queued' }, locale, currentUrl);
 }
 
-export function jobStatusPage(job: JobView): string {
+export function jobStatusPage(job: JobView, locale: Locale = 'ru', currentUrl = `/jobs/${job.id}`): string {
   const ready = Boolean(job.report);
   const initialProgress = progressForStatus(job.status, ready);
   return layout(
@@ -1091,7 +1223,9 @@ export function jobStatusPage(job: JobView): string {
       updateSteps('${escapeHtml(job.status)}');
       const timer = setInterval(poll, 1500);
       poll();
-    </script>`
+    </script>`,
+    locale,
+    currentUrl
   );
 }
 

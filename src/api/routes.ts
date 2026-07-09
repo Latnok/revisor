@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { text as streamText } from 'node:stream/consumers';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { prisma } from '../db.js';
 import { enqueuePreflight } from '../queue/preflightQueue.js';
 import { renderHtmlReport } from '../reports/renderHtmlReport.js';
@@ -17,9 +17,16 @@ import { readPdfImages } from '../preflight/tools/pdfimages.js';
 import { readQdfSignals } from '../preflight/tools/qpdf.js';
 import { InvalidPdfError, imageExtractDir, imagePathCandidates, jobDir, pagePreviewPath, saveUploadedPdf } from '../storage/localStorage.js';
 import { admitUpload } from './uploadAdmission.js';
+import { localeCookieHeader, normalizeLocale, resolveLocale, shouldPersistLocale, type Locale } from '../i18n.js';
 
 const ISSUE_STATUSES = new Set(['todo', 'in_progress', 'done', 'needs_help']);
 const MAX_PROFILE_IMPORT_BYTES = 1024 * 1024;
+
+function pageLocale(request: FastifyRequest, reply: FastifyReply): Locale {
+  const locale = resolveLocale(request);
+  if (shouldPersistLocale(request)) reply.header('set-cookie', localeCookieHeader(locale));
+  return locale;
+}
 
 async function uniqueProfileSlug(baseSlug: string): Promise<string> {
   let slug = baseSlug;
@@ -69,6 +76,10 @@ function parseImportedProfileConfig(value: string): Record<string, unknown> {
     throw new Error('Profile JSON must contain a name');
   }
   return config;
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
 
 async function enrichReportForHtml(job: { originalPath: string; report: unknown }) {
@@ -192,18 +203,20 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     return reply.type('image/png').send(fs.createReadStream(logoPath));
   });
 
-  app.get('/', async (_request, reply) => {
+  app.get('/', async (request, reply) => {
+    const locale = pageLocale(request, reply);
     reply.type('text/html; charset=utf-8');
-    return uploadPage(await listProfiles());
+    return uploadPage(await listProfiles(), locale, request.url);
   });
 
-  app.get('/logs', async (_request, reply) => {
+  app.get('/logs', async (request, reply) => {
+    const locale = pageLocale(request, reply);
     const logs = await prisma.processingLog.findMany({
       orderBy: { createdAt: 'desc' },
       take: 200
     });
     reply.type('text/html; charset=utf-8');
-    return processingLogsPage(logs);
+    return processingLogsPage(logs, locale, request.url);
   });
 
   app.post('/jobs', async (request, reply) => {
@@ -215,6 +228,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     let originalName: string | undefined;
     let fileSizeBytes: number | undefined;
     let reportRetentionDays = clampReportRetentionDays(config.reportRetentionDays);
+    let language = resolveLocale(request);
     let jobCreated = false;
 
     try {
@@ -222,6 +236,9 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
         if (part.type === 'field' && part.fieldname === 'profileId') profileId = String(part.value);
         if (part.type === 'field' && part.fieldname === 'reportRetentionDays') {
           reportRetentionDays = clampReportRetentionDays(part.value);
+        }
+        if (part.type === 'field' && part.fieldname === 'language') {
+          language = normalizeLocale(part.value) ?? language;
         }
         if (part.type === 'file' && part.fieldname === 'file') {
           if (!part.filename.toLowerCase().endsWith('.pdf')) throw app.httpErrors.badRequest('Only PDF files are supported');
@@ -236,7 +253,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       if (!profile) throw app.httpErrors.badRequest('Unknown profileId');
 
       const job = await prisma.job.create({
-        data: { id: jobId, status: 'queued', profileId, originalPath, originalName, reportRetentionDays }
+        data: { id: jobId, status: 'queued', profileId, originalPath, originalName, reportRetentionDays, language }
       });
       await prisma.processingLog.create({
         data: {
@@ -255,7 +272,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
 
       if (request.headers.accept?.includes('text/html')) {
         reply.type('text/html; charset=utf-8');
-        return jobCreatedPage(job.id);
+        return jobCreatedPage(job.id, language, request.url);
       }
       return { jobId: job.id, status: 'queued', reportRetentionDays };
     } catch (error) {
@@ -272,8 +289,9 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     const job = await prisma.job.findUnique({ where: { id } });
     if (!job) throw app.httpErrors.notFound('Job not found');
     if (!request.headers.accept?.includes('application/json')) {
+      const locale = pageLocale(request, reply);
       reply.type('text/html; charset=utf-8');
-      return jobStatusPage(job);
+      return jobStatusPage(job, locale, request.url);
     }
     return {
       id: job.id,
@@ -312,6 +330,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     reply.type('text/html; charset=utf-8');
     const report = await enrichReportForHtml(job);
     return renderHtmlReport(report, {
+      locale: normalizeLocale((job as { language?: string }).language) ?? 'ru',
       previewUrl: job.previewPath ? `/r/${token}/preview` : undefined,
       shareUrl: `${publicOrigin(request)}/r/${token}`,
       expiresAt: job.reportExpiresAt,
@@ -443,20 +462,23 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     return reply.type(contentType).send(fs.createReadStream(imagePath));
   });
 
-  app.get('/profiles', async (_request, reply) => {
+  app.get('/profiles', async (request, reply) => {
+    const locale = pageLocale(request, reply);
     reply.type('text/html; charset=utf-8');
-    return profilesPage(await listProfiles());
+    return profilesPage(await listProfiles(), locale, request.url);
   });
 
-  app.get('/profiles/new', async (_request, reply) => {
+  app.get('/profiles/new', async (request, reply) => {
+    const locale = pageLocale(request, reply);
     reply.type('text/html; charset=utf-8');
-    return newProfilePage();
+    return newProfilePage(undefined, locale, request.url);
   });
 
   app.post('/profiles', async (request, reply) => {
     const body = request.body as Record<string, unknown>;
+    const locale = resolveLocale(request);
     try {
-      const { slug, config: profileConfig } = buildProfileFromForm(body);
+      const { slug, config: profileConfig } = buildProfileFromForm(body, locale);
       const uniqueSlug = await uniqueProfileSlug(slug);
       profileConfig.id = uniqueSlug;
       const profile = await createPrintProfile({
@@ -465,14 +487,15 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
         description: profileConfig.description,
         config: profileConfig
       });
-      return reply.redirect(`/profiles/${profile.id}`);
+      return reply.redirect(`/profiles/${profile.id}?lang=${locale}`);
     } catch (error) {
       reply.code(400).type('text/html; charset=utf-8');
-      return newProfilePage(error instanceof Error ? error.message : 'Не удалось сохранить профиль');
+      return newProfilePage(error instanceof Error ? error.message : 'Не удалось сохранить профиль', locale, request.url);
     }
   });
 
   app.post('/profiles/import', async (request, reply) => {
+    const locale = resolveLocale(request);
     try {
       const parts = request.parts({ limits: { fileSize: MAX_PROFILE_IMPORT_BYTES, files: 1 } });
       let jsonText: string | undefined;
@@ -493,6 +516,15 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       const uniqueSlug = unique.slug;
       profileConfig.id = uniqueSlug;
       profileConfig.name = profileName;
+      if (!asRecord(profileConfig.locales)[locale]) {
+        profileConfig.locales = {
+          ...asRecord(profileConfig.locales),
+          [locale]: {
+            name: profileName,
+            description: typeof profileConfig.description === 'string' ? profileConfig.description : undefined
+          }
+        };
+      }
 
       const profile = await createPrintProfile({
         slug: uniqueSlug,
@@ -500,10 +532,10 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
         description: typeof profileConfig.description === 'string' ? profileConfig.description : undefined,
         config: profileConfig as never
       });
-      return reply.redirect(`/profiles/${profile.id}`);
+      return reply.redirect(`/profiles/${profile.id}?lang=${locale}`);
     } catch (error) {
       reply.code(400).type('text/html; charset=utf-8');
-      return profilesPage(await listProfiles()) + `<script>alert(${JSON.stringify(error instanceof Error ? error.message : 'Не удалось загрузить профиль')});</script>`;
+      return profilesPage(await listProfiles(), locale, request.url) + `<script>alert(${JSON.stringify(error instanceof Error ? error.message : 'Не удалось загрузить профиль')});</script>`;
     }
   });
 
@@ -520,7 +552,8 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     const { id } = request.params as { id: string };
     const profile = await prisma.printProfile.findUnique({ where: { id } });
     if (!profile) throw app.httpErrors.notFound('Profile not found');
+    const locale = pageLocale(request, reply);
     reply.type('text/html; charset=utf-8');
-    return profilePage(profile);
+    return profilePage(profile, locale, request.url);
   });
 }

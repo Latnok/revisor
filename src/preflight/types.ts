@@ -165,6 +165,7 @@ export type ProfileConfig = {
   id: string;
   name: string;
   description?: string;
+  locales?: Partial<Record<'ru' | 'en', { name?: string; description?: string }>>;
   type?: string;
   page?: {
     widthMm?: number | null;

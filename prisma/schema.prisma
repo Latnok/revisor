@@ -18,6 +18,7 @@ model Job {
   shareToken   String?  @unique
   reportExpiresAt DateTime?
   reportRetentionDays Int @default(3)
+  language     String   @default("ru")
   error        String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt

@@ -1,4 +1,5 @@
-import type { Issue, PreflightReport } from '../preflight/types.js';
+﻿import type { Issue, PreflightReport } from '../preflight/types.js';
+import type { Locale } from '../i18n.js';
 
 export function escapeHtml(value: unknown): string {
   return String(value ?? '')
@@ -7,6 +8,10 @@ export function escapeHtml(value: unknown): string {
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;');
+}
+
+function jsonForScript(value: unknown): string {
+  return JSON.stringify(value).replaceAll('<', '\\u003c');
 }
 
 type DisplayIssue = {
@@ -22,6 +27,7 @@ type DisplayIssue = {
 export type IssueWorkflowStatus = 'todo' | 'in_progress' | 'done' | 'needs_help';
 
 export type HtmlReportOptions = {
+  locale?: Locale;
   previewUrl?: string;
   shareUrl?: string;
   expiresAt?: Date | string | null;
@@ -37,6 +43,17 @@ const ISSUE_STATUS_LABELS: Record<IssueWorkflowStatus, string> = {
   needs_help: 'требуется помощь'
 };
 
+const EN_ISSUE_STATUS_LABELS: Record<IssueWorkflowStatus, string> = {
+  todo: 'to do',
+  in_progress: 'in progress',
+  done: 'done',
+  needs_help: 'needs help'
+};
+
+function issueStatusLabels(locale: Locale): Record<IssueWorkflowStatus, string> {
+  return locale === 'en' ? EN_ISSUE_STATUS_LABELS : ISSUE_STATUS_LABELS;
+}
+
 function issueKey(issue: Issue, index: number): string {
   return `${index + 1}:${issue.code}`;
 }
@@ -45,14 +62,15 @@ function renderIssueStatusControl(displayIssue: DisplayIssue, options: HtmlRepor
   const endpoint = options.issueStatusEndpoint;
   if (!endpoint) return '';
   const current = options.issueStatuses?.[displayIssue.issueKey] ?? 'todo';
-  const choices = Object.entries(ISSUE_STATUS_LABELS)
+  const locale = options.locale ?? 'ru';
+  const choices = Object.entries(issueStatusLabels(locale))
     .map(
       ([value, label]) => `<button type="button" class="issue-status-button ${value === current ? 'active' : ''}" data-issue-status-button data-status="${escapeHtml(value)}">${escapeHtml(label)}</button>`
     )
     .join('');
 
   return `<div class="issue-status-control" data-issue-status-control data-issue-key="${escapeHtml(displayIssue.issueKey)}" data-endpoint="${escapeHtml(endpoint)}" data-current-status="${escapeHtml(current)}">
-    <span>Статус</span>
+    <span>${locale === 'en' ? 'Status' : 'Статус'}</span>
     <div class="issue-status-buttons">${choices}</div>
   </div>`;
 }
@@ -61,12 +79,10 @@ function issueWorkflowClass(displayIssue: DisplayIssue, options: HtmlReportOptio
   return `workflow-${options.issueStatuses?.[displayIssue.issueKey] ?? 'todo'}`;
 }
 
-function statusText(status: PreflightReport['status']): string {
-  return {
-    passed: 'Проверка пройдена',
-    passed_with_warnings: 'Есть предупреждения',
-    failed: 'Есть ошибки'
-  }[status];
+function statusText(status: PreflightReport['status'], locale: Locale = 'ru'): string {
+  const ru = { passed: 'Проверка пройдена', passed_with_warnings: 'Есть предупреждения', failed: 'Есть ошибки' };
+  const en = { passed: 'Check passed', passed_with_warnings: 'Warnings found', failed: 'Errors found' };
+  return (locale === 'en' ? en : ru)[status];
 }
 
 function printStatusText(report: PreflightReport): string {
@@ -383,41 +399,81 @@ function renderSpotTechnicalSection(report: PreflightReport): string {
 
 function renderShareBoxWithRetention(options: HtmlReportOptions): string {
   if (!options.shareUrl) return '';
-  const expiresAt = options.expiresAt ? new Date(options.expiresAt).toLocaleString('ru-RU') : undefined;
+  const locale = options.locale ?? 'ru';
+  const expiresAt = options.expiresAt ? new Date(options.expiresAt).toLocaleString(locale === 'en' ? 'en-US' : 'ru-RU') : undefined;
   const retentionDays = options.retentionDays && Number.isFinite(options.retentionDays) ? Math.min(7, Math.max(1, Math.round(options.retentionDays))) : undefined;
-  const retentionText = retentionDays === 1 ? '1 сутки' : retentionDays ? `${retentionDays} суток` : 'выбранный срок';
+  const retentionText =
+    locale === 'en'
+      ? retentionDays === 1
+        ? '1 day'
+        : retentionDays
+          ? `${retentionDays} days`
+          : 'the selected period'
+      : retentionDays === 1
+        ? '1 сутки'
+        : retentionDays
+          ? `${retentionDays} суток`
+          : 'выбранный срок';
+  const title = locale === 'en' ? 'Report link' : 'Ссылка на отчет';
+  const help =
+    locale === 'en'
+      ? `This link can be shared without login. The report is stored for ${retentionText}${expiresAt ? `, until ${expiresAt}` : ''}.`
+      : `Этой ссылкой можно поделиться без логина. Отчет хранится ${retentionText}${expiresAt ? `, до ${expiresAt}` : ''}.`;
+  const copy = locale === 'en' ? 'Copy link' : 'Скопировать ссылку';
   return `<section class="share-box">
-    <strong>Ссылка на отчет</strong>
-    <p class="muted">Этой ссылкой можно поделиться без логина. Отчет хранится ${escapeHtml(retentionText)}${expiresAt ? `, до ${escapeHtml(expiresAt)}` : ''}.</p>
+    <strong>${escapeHtml(title)}</strong>
+    <p class="muted">${escapeHtml(help)}</p>
     <div class="share-link-row">
       <code data-share-url>${escapeHtml(options.shareUrl)}</code>
-      <button type="button" class="share-copy-button" data-share-copy data-share-url-value="${escapeHtml(options.shareUrl)}">Скопировать ссылку</button>
+      <button type="button" class="share-copy-button" data-share-copy data-share-url-value="${escapeHtml(options.shareUrl)}">${escapeHtml(copy)}</button>
     </div>
   </section>`;
 }
 
-function renderReportToolbar(report: PreflightReport, issueCount: number): string {
-  return `<section class="report-toolbar" aria-label="Фильтры отчета">
+function renderReportToolbar(report: PreflightReport, issueCount: number, locale: Locale): string {
+  const labels = issueStatusLabels(locale);
+  const text =
+    locale === 'en'
+      ? {
+          aria: 'Report filters',
+          count: 'Issues',
+          help: 'Filter the list by severity or workflow status.',
+          all: 'All',
+          errors: 'Errors',
+          warnings: 'Warnings',
+          empty: 'No issues match this filter.'
+        }
+      : {
+          aria: 'Фильтры отчета',
+          count: 'Замечания',
+          help: 'Фильтруйте список по критичности или рабочему статусу.',
+          all: 'Все',
+          errors: 'Ошибки',
+          warnings: 'Предупреждения',
+          empty: 'По этому фильтру замечаний нет.'
+        };
+  return `<section class="report-toolbar" aria-label="${escapeHtml(text.aria)}">
     <div>
-      <strong>Замечания: ${issueCount}</strong>
-      <p class="muted">Фильтруйте список по критичности или рабочему статусу.</p>
+      <strong>${escapeHtml(text.count)}: ${issueCount}</strong>
+      <p class="muted">${escapeHtml(text.help)}</p>
     </div>
     <div class="report-filter-buttons">
-      <button type="button" class="report-filter-button active" data-report-filter="all">Все</button>
-      <button type="button" class="report-filter-button" data-report-filter="severity:error">Ошибки ${report.summary.errors}</button>
-      <button type="button" class="report-filter-button" data-report-filter="severity:warning">Предупреждения ${report.summary.warnings}</button>
-      <button type="button" class="report-filter-button" data-report-filter="workflow:todo">Надо сделать</button>
-      <button type="button" class="report-filter-button" data-report-filter="workflow:in_progress">В процессе</button>
-      <button type="button" class="report-filter-button" data-report-filter="workflow:done">Сделано</button>
-      <button type="button" class="report-filter-button" data-report-filter="workflow:needs_help">Требуется помощь</button>
+      <button type="button" class="report-filter-button active" data-report-filter="all">${escapeHtml(text.all)}</button>
+      <button type="button" class="report-filter-button" data-report-filter="severity:error">${escapeHtml(text.errors)} ${report.summary.errors}</button>
+      <button type="button" class="report-filter-button" data-report-filter="severity:warning">${escapeHtml(text.warnings)} ${report.summary.warnings}</button>
+      <button type="button" class="report-filter-button" data-report-filter="workflow:todo">${escapeHtml(labels.todo)}</button>
+      <button type="button" class="report-filter-button" data-report-filter="workflow:in_progress">${escapeHtml(labels.in_progress)}</button>
+      <button type="button" class="report-filter-button" data-report-filter="workflow:done">${escapeHtml(labels.done)}</button>
+      <button type="button" class="report-filter-button" data-report-filter="workflow:needs_help">${escapeHtml(labels.needs_help)}</button>
     </div>
-    <p class="muted" id="report-filter-empty" hidden>По этому фильтру замечаний нет.</p>
+    <p class="muted" id="report-filter-empty" hidden>${escapeHtml(text.empty)}</p>
   </section>`;
 }
 
 export function renderHtmlReport(report: PreflightReport, optionsOrPreviewUrl?: HtmlReportOptions | string): string {
   const options: HtmlReportOptions =
     typeof optionsOrPreviewUrl === 'string' ? { previewUrl: optionsOrPreviewUrl } : (optionsOrPreviewUrl ?? {});
+  const locale = options.locale ?? 'ru';
   const previewUrl = options.previewUrl;
   const displayIssues = buildDisplayIssues(report, previewUrl);
   const imageIssueRows = displayIssues
@@ -453,7 +509,7 @@ export function renderHtmlReport(report: PreflightReport, optionsOrPreviewUrl?: 
     .join('');
 
   return `<!doctype html>
-<html lang="ru">
+<html lang="${locale}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -538,35 +594,42 @@ export function renderHtmlReport(report: PreflightReport, optionsOrPreviewUrl?: 
   <main class="page">
     <header>
       <div>
-        <h1>Preflight отчет</h1>
+        <h1>${locale === 'en' ? 'Preflight report' : 'Preflight отчет'}</h1>
         <div class="meta">
-          Файл: ${escapeHtml(report.fileName ?? 'PDF')}<br>
-          Профиль: ${escapeHtml(report.profileName)}<br>
-          Дата: ${escapeHtml(new Date(report.generatedAt).toLocaleString('ru-RU'))}
+          ${locale === 'en' ? 'File' : 'Файл'}: ${escapeHtml(report.fileName ?? 'PDF')}<br>
+          ${locale === 'en' ? 'Profile' : 'Профиль'}: ${escapeHtml(report.profileName)}<br>
+          ${locale === 'en' ? 'Date' : 'Дата'}: ${escapeHtml(new Date(report.generatedAt).toLocaleString(locale === 'en' ? 'en-US' : 'ru-RU'))}
         </div>
       </div>
-      <div class="status ${report.status}">${escapeHtml(printStatusText(report))}<br><span class="muted">${statusText(report.status)}</span></div>
+      <div class="status ${report.status}">${escapeHtml(printStatusText(report))}<br><span class="muted">${statusText(report.status, locale)}</span></div>
     </header>
 
     <section class="summary">
-      <div class="metric"><strong>${report.summary.errors}</strong>Ошибки</div>
-      <div class="metric"><strong>${report.summary.warnings}</strong>Предупреждения</div>
-      <div class="metric"><strong>${report.summary.infos}</strong>Информация</div>
+      <div class="metric"><strong>${report.summary.errors}</strong>${locale === 'en' ? 'Errors' : 'Ошибки'}</div>
+      <div class="metric"><strong>${report.summary.warnings}</strong>${locale === 'en' ? 'Warnings' : 'Предупреждения'}</div>
+      <div class="metric"><strong>${report.summary.infos}</strong>${locale === 'en' ? 'Info' : 'Информация'}</div>
     </section>
 
     ${renderShareBoxWithRetention(options)}
-    ${renderReportToolbar(report, displayIssues.length)}
+    ${renderReportToolbar(report, displayIssues.length, locale)}
 
     ${renderPreview(previewUrl)}
     ${renderPageBreakdown(report, displayIssues, previewUrl)}
     ${renderImageCards(displayIssues)}
     ${renderSpotHelp(report)}
 
-    ${imageIssueRows ? `<h2>Что исправить на страницах</h2>${imageIssueRows}` : ''}
-    ${issueRows ? `<h2>Замечания ко всему документу</h2>${issueRows}` : ''}
-    ${displayIssues.length === 0 ? '<p class="muted">Замечаний нет.</p>' : ''}
+    ${imageIssueRows ? `<h2>${locale === 'en' ? 'What to fix on pages' : 'Что исправить на страницах'}</h2>${imageIssueRows}` : ''}
+    ${issueRows ? `<h2>${locale === 'en' ? 'Document-wide issues' : 'Замечания ко всему документу'}</h2>${issueRows}` : ''}
+    ${displayIssues.length === 0 ? `<p class="muted">${locale === 'en' ? 'No issues found.' : 'Замечаний нет.'}</p>` : ''}
   </main>
   <script>
+    const reportUi = ${jsonForScript({
+      copied: locale === 'en' ? 'Copied' : 'Скопировано',
+      copy: locale === 'en' ? 'Copy link' : 'Скопировать ссылку',
+      copyFailed: locale === 'en' ? 'Could not copy' : 'Не удалось скопировать',
+      statusFailed:
+        locale === 'en' ? 'Could not save status. Please try again.' : 'Не удалось сохранить статус. Попробуйте еще раз.'
+    })};
     async function copyReportLink(button) {
       const value = button.dataset.shareUrlValue || document.querySelector('[data-share-url]')?.textContent || window.location.href;
       try {
@@ -584,15 +647,15 @@ export function renderHtmlReport(report: PreflightReport, optionsOrPreviewUrl?: 
           input.remove();
         }
         const previous = button.textContent;
-        button.textContent = 'Скопировано';
+        button.textContent = reportUi.copied;
         button.classList.add('copied');
         window.setTimeout(() => {
-          button.textContent = previous || 'Скопировать ссылку';
+          button.textContent = previous || reportUi.copy;
           button.classList.remove('copied');
         }, 1800);
       } catch {
-        button.textContent = 'Не удалось скопировать';
-        window.setTimeout(() => { button.textContent = 'Скопировать ссылку'; }, 1800);
+        button.textContent = reportUi.copyFailed;
+        window.setTimeout(() => { button.textContent = reportUi.copy; }, 1800);
       }
     }
 
@@ -653,7 +716,7 @@ export function renderHtmlReport(report: PreflightReport, optionsOrPreviewUrl?: 
             control.dataset.currentStatus = status;
             applyReportFilter(activeReportFilter);
           } catch {
-            alert('Не удалось сохранить статус. Попробуйте еще раз.');
+            alert(reportUi.statusFailed);
           } finally {
             buttons.forEach((item) => { item.disabled = false; });
           }

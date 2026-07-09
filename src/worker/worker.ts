@@ -13,6 +13,7 @@ import { imageExtractDir, previewPath } from '../storage/localStorage.js';
 import { seedBuiltinProfiles } from '../profiles/seedProfiles.js';
 import { config } from '../config.js';
 import { sanitizePostgresJson, sanitizePostgresText } from '../dbSanitize.js';
+import { normalizeLocale } from '../i18n.js';
 
 await seedBuiltinProfiles();
 
@@ -28,6 +29,11 @@ const worker = new Worker<PreflightJobData>(
 
     try {
       const profile = await loadProfile(dbJob.profileId);
+      const language = normalizeLocale((dbJob as { language?: string }).language) ?? 'ru';
+      const profileForReport = {
+        ...profile,
+        name: profile.locales?.[language]?.name ?? profile.name
+      };
       const analysis = await analyzePdf(dbJob.originalPath);
       const outputPreviewPath = previewPath(dbJob.id);
       await generatePreview(dbJob.originalPath, outputPreviewPath);
@@ -36,7 +42,7 @@ const worker = new Worker<PreflightJobData>(
         ...runChecks(analysis, profile),
         ...(await checkSafeMargin(dbJob.originalPath, analysis, profile))
       ];
-      const report = buildReport(analysis, profile, issues, dbJob.originalName ?? undefined);
+      const report = buildReport(analysis, profileForReport, issues, dbJob.originalName ?? undefined);
       const sanitizedReport = sanitizePostgresJson(report);
 
       const shareToken = dbJob.shareToken ?? createShareToken();

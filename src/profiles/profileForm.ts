@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { ProfileConfig } from '../preflight/types.js';
+import type { Locale } from '../i18n.js';
 
 const optionalNumber = z.preprocess(
   (value) => (value === '' || value === undefined || value === null ? undefined : value),
@@ -51,7 +52,7 @@ function parseNames(value?: string): string[] {
     .filter(Boolean);
 }
 
-export function buildProfileFromForm(input: Record<string, unknown>): { slug: string; config: ProfileConfig } {
+export function buildProfileFromForm(input: Record<string, unknown>, locale: Locale = 'ru'): { slug: string; config: ProfileConfig } {
   const form = formSchema.parse(input);
   const slug = slugify(form.name);
   const cutContourNames = parseNames(form.cutContourSpotNames);
@@ -61,6 +62,12 @@ export function buildProfileFromForm(input: Record<string, unknown>): { slug: st
     id: slug,
     name: form.name,
     description: form.description,
+    locales: {
+      [locale]: {
+        name: form.name,
+        description: form.description
+      }
+    },
     type: 'custom_print_profile',
     page:
       typeof form.pageWidthMm === 'number' && typeof form.pageHeightMm === 'number'

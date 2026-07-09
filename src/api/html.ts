@@ -1279,6 +1279,31 @@ export function profilePage(profile: ProfileView, locale: Locale = 'ru', current
     .join('');
   const checks = summary.checks.map((item) => `<li>${escapeHtml(profileCheckLabel(item, locale))}</li>`).join('');
   const config = asRecord(profile.config);
+  const profileLocales = asRecord(config.locales);
+  const ruLocale = asRecord(profileLocales.ru);
+  const enLocale = asRecord(profileLocales.en);
+  const translationText =
+    locale === 'en'
+      ? {
+          title: 'Profile translations',
+          help:
+            'A profile can store Russian and English names/descriptions in one record. The active UI language uses its matching metadata; if it is missing, the default profile name is used as fallback.',
+          ruName: 'Russian name',
+          ruDescription: 'Russian description',
+          enName: 'English name',
+          enDescription: 'English description',
+          save: 'Save translations'
+        }
+      : {
+          title: 'Переводы профиля',
+          help:
+            'Один профиль хранит русское и английское название/описание внутри config.locales. Интерфейс берет метаданные активного языка, а если их нет — использует базовое название профиля.',
+          ruName: 'Название на русском',
+          ruDescription: 'Описание на русском',
+          enName: 'Название на английском',
+          enDescription: 'Описание на английском',
+          save: 'Сохранить переводы'
+        };
   const technicalNotes = [
     config.pdf ? 'PDF/X / output intent' : undefined,
     config.black ? (locale === 'en' ? 'Black policy' : 'Черный цвет') : undefined,
@@ -1323,6 +1348,28 @@ export function profilePage(profile: ProfileView, locale: Locale = 'ru', current
           ? `<div class="profile-detail-card"><h2>${escapeHtml(t.additional)}</h2><ul class="profile-check-list">${technicalNotes.map((item) => `<li>${escapeHtml(String(item))}</li>`).join('')}</ul></div>`
           : ''
       }
+
+      <section class="profile-detail-card">
+        <h2>${escapeHtml(translationText.title)}</h2>
+        <p class="muted">${escapeHtml(translationText.help)}</p>
+        <form action="/profiles/${escapeHtml(profile.id)}/translations?lang=${locale}" method="post">
+          <div class="form-grid">
+            <label>${escapeHtml(translationText.ruName)}
+              <input name="ruName" value="${escapeHtml(typeof ruLocale.name === 'string' ? ruLocale.name : profile.name)}">
+            </label>
+            <label>${escapeHtml(translationText.ruDescription)}
+              <textarea name="ruDescription" rows="3">${escapeHtml(typeof ruLocale.description === 'string' ? ruLocale.description : profile.description ?? '')}</textarea>
+            </label>
+            <label>${escapeHtml(translationText.enName)}
+              <input name="enName" value="${escapeHtml(typeof enLocale.name === 'string' ? enLocale.name : '')}">
+            </label>
+            <label>${escapeHtml(translationText.enDescription)}
+              <textarea name="enDescription" rows="3">${escapeHtml(typeof enLocale.description === 'string' ? enLocale.description : '')}</textarea>
+            </label>
+          </div>
+          <p><button type="submit">${escapeHtml(translationText.save)}</button></p>
+        </form>
+      </section>
 
       <h2>${escapeHtml(t.technicalJson)}</h2>
       <pre>${escapeHtml(JSON.stringify(profile.config, null, 2))}</pre>

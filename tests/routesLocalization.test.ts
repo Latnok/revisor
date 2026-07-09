@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import Fastify from 'fastify';
 import multipart from '@fastify/multipart';
+import formbody from '@fastify/formbody';
 import sensible from '@fastify/sensible';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,6 +11,7 @@ const state = vi.hoisted(() => ({
   tmpPdfPath: '',
   createdJobs: [] as Array<Record<string, unknown>>,
   createdProfiles: [] as Array<Record<string, unknown>>,
+  updatedProfiles: [] as Array<Record<string, unknown>>,
   profileFindUnique: vi.fn(),
   jobFindUnique: vi.fn()
 }));
@@ -22,6 +24,10 @@ vi.mock('../src/db.js', () => ({
       create: vi.fn(async ({ data }) => {
         state.createdProfiles.push(data);
         return { id: data.slug, ...data };
+      }),
+      update: vi.fn(async ({ where, data }) => {
+        state.updatedProfiles.push({ where, data });
+        return { id: where.id, ...data };
       })
     },
     job: {
@@ -79,6 +85,7 @@ async function buildApp() {
   const app = Fastify();
   await app.register(sensible);
   await app.register(multipart);
+  await app.register(formbody);
   await registerRoutes(app);
   return app;
 }
@@ -105,6 +112,7 @@ describe('localized routes', () => {
   beforeEach(async () => {
     state.createdJobs = [];
     state.createdProfiles = [];
+    state.updatedProfiles = [];
     state.profileFindUnique.mockReset();
     state.jobFindUnique.mockReset();
     state.tmpPdfPath = path.join(os.tmpdir(), `checkit-route-${Date.now()}-${Math.random().toString(16).slice(2)}.pdf`);
@@ -171,6 +179,47 @@ describe('localized routes', () => {
     expect(response.headers.location).toBe('/profiles/imported-profile?lang=en');
     expect(state.createdProfiles[0].config).toMatchObject({
       locales: { en: { name: 'Imported profile', description: 'Imported description' } }
+    });
+  });
+
+  it('updates profile translation metadata in one profile record', async () => {
+    state.profileFindUnique.mockResolvedValue({
+      id: 'profile-1',
+      slug: 'profile-1',
+      name: 'Старый профиль',
+      description: 'Старое описание',
+      isBuiltin: false,
+      config: { id: 'profile-1', name: 'Старый профиль', locales: { ru: { name: 'Старый профиль' } } }
+    });
+    const app = await buildApp();
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/profiles/profile-1/translations?lang=en',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      payload: new URLSearchParams({
+        ruName: 'Русский профиль',
+        ruDescription: 'Русское описание',
+        enName: 'English profile',
+        enDescription: 'English description'
+      }).toString()
+    });
+    await app.close();
+
+    expect(response.statusCode).toBe(302);
+    expect(response.headers.location).toBe('/profiles/profile-1?lang=en');
+    expect(state.updatedProfiles[0]).toMatchObject({
+      where: { id: 'profile-1' },
+      data: {
+        name: 'Русский профиль',
+        description: 'Русское описание',
+        config: {
+          locales: {
+            ru: { name: 'Русский профиль', description: 'Русское описание' },
+            en: { name: 'English profile', description: 'English description' }
+          }
+        }
+      }
     });
   });
 

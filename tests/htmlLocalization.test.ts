@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { jobStatusPage, newProfilePage, processingLogsPage, profilesPage, uploadPage } from '../src/api/html.js';
+import { jobStatusPage, newProfilePage, processingLogsPage, profilePage, profilesPage, uploadPage } from '../src/api/html.js';
 
 const profile = {
   id: 'digital',
@@ -31,12 +31,16 @@ describe('localized html pages', () => {
   it('renders profile import and creation UI in English', () => {
     const listHtml = profilesPage([profile], 'en', '/profiles?lang=en');
     const formHtml = newProfilePage(undefined, 'en', '/profiles/new?lang=en');
+    const detailHtml = profilePage(profile, 'en', '/profiles/digital?lang=en');
 
     expect(listHtml).toContain('Import profile from JSON');
     expect(listHtml).toContain('/profiles/import?lang=en');
     expect(formHtml).toContain('New print profile');
     expect(formHtml).toContain('Maximum CMYK total ink');
     expect(formHtml).toContain('/profiles?lang=en');
+    expect(detailHtml).toContain('Profile translations');
+    expect(detailHtml).toContain('/profiles/digital/translations?lang=en');
+    expect(detailHtml).toContain('English name');
   });
 
   it('renders logs and job status in English', () => {

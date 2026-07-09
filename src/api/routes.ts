@@ -82,6 +82,10 @@ function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
 
+function optionalTrimmedText(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+}
+
 async function enrichReportForHtml(job: { originalPath: string; report: unknown }) {
   const report = structuredClone(job.report) as Parameters<typeof renderHtmlReport>[0];
   const rgbIssue = report.issues.find((issue) => issue.code === 'RGB_OBJECTS_FOUND');
@@ -540,6 +544,46 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
         `<script>alert(${JSON.stringify(error instanceof Error ? error.message : locale === 'en' ? 'Could not import profile' : 'Не удалось загрузить профиль')});</script>`
       );
     }
+  });
+
+  app.post('/profiles/:id/translations', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const body = request.body as Record<string, unknown>;
+    const locale = resolveLocale(request);
+    const profile = await prisma.printProfile.findUnique({ where: { id } });
+    if (!profile) throw app.httpErrors.notFound('Profile not found');
+
+    const config = asRecord(profile.config);
+    const existingLocales = asRecord(config.locales);
+    const existingRu = asRecord(existingLocales.ru);
+    const existingEn = asRecord(existingLocales.en);
+    const ruName = optionalTrimmedText(body.ruName) ?? optionalTrimmedText(existingRu.name) ?? profile.name;
+    const ruDescription = optionalTrimmedText(body.ruDescription) ?? optionalTrimmedText(existingRu.description) ?? profile.description ?? undefined;
+    const enName = optionalTrimmedText(body.enName) ?? optionalTrimmedText(existingEn.name);
+    const enDescription = optionalTrimmedText(body.enDescription) ?? optionalTrimmedText(existingEn.description);
+    const nextLocales: Record<string, unknown> = {
+      ...existingLocales,
+      ru: { name: ruName, description: ruDescription }
+    };
+    if (enName || enDescription) {
+      nextLocales.en = { name: enName, description: enDescription };
+    }
+
+    await prisma.printProfile.update({
+      where: { id },
+      data: {
+        name: ruName,
+        description: ruDescription,
+        config: {
+          ...config,
+          name: ruName,
+          description: ruDescription,
+          locales: nextLocales
+        } as never
+      }
+    });
+
+    return reply.redirect(`/profiles/${id}?lang=${locale}`);
   });
 
   app.get('/profiles/:id/json', async (request, reply) => {

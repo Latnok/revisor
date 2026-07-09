@@ -28,6 +28,18 @@ describe('localized html pages', () => {
     expect(html).toContain('Start check');
   });
 
+  it('renders localized SEO links and social URLs', () => {
+    const html = uploadPage([profile], 'en', '/profiles?foo=1&lang=en');
+
+    expect(html).toContain('<title>PDF preflight for print</title>');
+    expect(html).toContain('content="pre-press.pro automatically checks print-ready PDF files');
+    expect(html).toContain('<link rel="canonical" href="https://pre-press.pro/profiles?foo=1">');
+    expect(html).toContain('<link rel="alternate" hreflang="ru" href="https://pre-press.pro/profiles?foo=1&amp;lang=ru">');
+    expect(html).toContain('<link rel="alternate" hreflang="en" href="https://pre-press.pro/profiles?foo=1&amp;lang=en">');
+    expect(html).toContain('<meta property="og:url" content="https://pre-press.pro/profiles?foo=1&amp;lang=en">');
+    expect(html).toContain('<meta name="twitter:url" content="https://pre-press.pro/profiles?foo=1&amp;lang=en">');
+  });
+
   it('renders profile import and creation UI in English', () => {
     const listHtml = profilesPage([profile], 'en', '/profiles?lang=en');
     const formHtml = newProfilePage(undefined, 'en', '/profiles/new?lang=en');

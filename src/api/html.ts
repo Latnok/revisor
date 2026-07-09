@@ -240,12 +240,24 @@ function profileCheckLabel(key: string, locale: Locale = 'ru'): string {
   };
   return labels[locale][key] ?? key;
 }
+
+function siteUrlForPath(pathWithQuery: string, lang?: Locale): string {
+  const url = new URL(pathWithQuery, SITE_URL);
+  if (lang) url.searchParams.set('lang', lang);
+  else url.searchParams.delete('lang');
+  return url.toString();
+}
+
 export function layout(title: string, body: string, locale: Locale = 'ru', currentUrl = '/'): string {
   const t = UI[locale];
   const description = t.siteDescription;
   const socialTitle = t.socialTitle;
   const socialImageAlt = t.socialImageAlt;
   const ogLocale = locale === 'en' ? 'en_US' : 'ru_RU';
+  const canonicalUrl = siteUrlForPath(currentUrl);
+  const localizedUrl = siteUrlForPath(currentUrl, locale);
+  const ruUrl = siteUrlForPath(currentUrl, 'ru');
+  const enUrl = siteUrlForPath(currentUrl, 'en');
   return `<!doctype html>
 <html lang="${locale}">
 <head>
@@ -255,11 +267,14 @@ export function layout(title: string, body: string, locale: Locale = 'ru', curre
   <meta name="application-name" content="pre-press.pro">
   <meta name="description" content="${escapeHtml(description)}">
   <meta name="robots" content="index, follow">
-  <link rel="canonical" href="${SITE_URL}/">
+  <link rel="canonical" href="${escapeHtml(canonicalUrl)}">
+  <link rel="alternate" hreflang="ru" href="${escapeHtml(ruUrl)}">
+  <link rel="alternate" hreflang="en" href="${escapeHtml(enUrl)}">
+  <link rel="alternate" hreflang="x-default" href="${escapeHtml(ruUrl)}">
   <link rel="image_src" href="${SITE_SOCIAL_IMAGE}">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="${ogLocale}">
-  <meta property="og:url" content="${SITE_URL}/">
+  <meta property="og:url" content="${escapeHtml(localizedUrl)}">
   <meta property="og:site_name" content="pre-press.pro">
   <meta property="og:title" content="${escapeHtml(socialTitle)}">
   <meta property="og:description" content="${escapeHtml(description)}">
@@ -271,7 +286,7 @@ export function layout(title: string, body: string, locale: Locale = 'ru', curre
   <meta property="og:image:alt" content="${escapeHtml(socialImageAlt)}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:domain" content="pre-press.pro">
-  <meta name="twitter:url" content="${SITE_URL}/">
+  <meta name="twitter:url" content="${escapeHtml(localizedUrl)}">
   <meta name="twitter:title" content="${escapeHtml(socialTitle)}">
   <meta name="twitter:description" content="${escapeHtml(description)}">
   <meta name="twitter:image" content="${SITE_SOCIAL_IMAGE}">

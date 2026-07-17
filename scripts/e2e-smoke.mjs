@@ -100,8 +100,7 @@ async function main() {
   assert(reportHtml.includes('Report link'), 'Report share box is missing or not in English');
   assert(reportHtml.includes('data-share-copy'), 'Report copy/share control is missing');
   assert(reportHtml.includes('data-report-filter'), 'Report issue filters are missing');
-  assert(reportHtml.includes('data-issue-status-button'), 'Report issue status buttons are missing');
-  assert(reportHtml.includes('to do') || reportHtml.includes('in progress'), 'Report issue status labels are missing');
+  assert(!reportHtml.includes('data-issue-status-button'), 'Public report unexpectedly exposes issue status editing controls');
 
   console.log(
     JSON.stringify(

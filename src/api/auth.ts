@@ -5,18 +5,21 @@ import { escapeHtml } from '../reports/renderHtmlReport.js';
 
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const SESSION_COOKIE = 'prepress_session';
+const JOB_ACCESS_COOKIE_PREFIX = 'prepress_job_';
+
+function routePath(url: string): string {
+  return url.split(/[?#]/, 1)[0];
+}
 
 function isPublicRoute(method: string, url: string): boolean {
-  if (url === '/healthz' || url === '/login') return true;
-  if (method === 'GET' && /^\/(?:favicon(?:-\d+x\d+)?\.(?:ico|svg|png)|apple-touch-icon(?:-\d+x\d+)?\.png|android-chrome-\d+x\d+\.png|mstile-\d+x\d+\.png|logo-symbol\.svg|safari-pinned-tab\.svg|browserconfig\.xml|og-image\.png|site\.webmanifest|robots\.txt|sitemap\.xml)$/.test(url)) return true;
-  if (method === 'GET' && /^\/assets\/brand-logo\.png$/.test(url)) return true;
-  if (method === 'GET' && url === '/') return true;
-  if (method === 'POST' && url === '/jobs') return true;
-  if (method === 'GET' && /^\/jobs\/[^/]+(?:\/(?:report(?:\.html)?|preview|rgb-objects|pages\/\d+\/preview|images\/\d+))?$/.test(url)) {
-    return true;
-  }
-  if (method === 'GET' && /^\/r\/[^/]+(?:\/(?:report|preview|pages\/\d+\/preview|images\/\d+))?$/.test(url)) return true;
-  if (method === 'POST' && /^\/r\/[^/]+\/issues\/status$/.test(url)) return true;
+  const pathname = routePath(url);
+  if (pathname === '/healthz' || pathname === '/login') return true;
+  if (method === 'GET' && /^\/(?:app\.css|favicon(?:-\d+x\d+)?\.(?:ico|svg|png)|apple-touch-icon(?:-\d+x\d+)?\.png|android-chrome-\d+x\d+\.png|mstile-\d+x\d+\.png|logo-symbol\.svg|safari-pinned-tab\.svg|browserconfig\.xml|og-image\.png|site\.webmanifest|robots\.txt|sitemap\.xml)$/.test(pathname)) return true;
+  if (method === 'GET' && /^\/assets\/brand-logo\.png$/.test(pathname)) return true;
+  if (method === 'GET' && pathname === '/') return true;
+  if (method === 'POST' && pathname === '/jobs') return true;
+  if (method === 'GET' && /^\/jobs\/[^/]+(?:\/(?:report(?:\.html)?|preview|rgb-objects|pages\/\d+\/preview|images\/\d+))?$/.test(pathname)) return false;
+  if (method === 'GET' && /^\/r\/[^/]+(?:\/(?:report|preview|pages\/\d+\/preview|images\/\d+))?$/.test(pathname)) return true;
   return false;
 }
 
@@ -70,6 +73,28 @@ function sign(value: string): string | undefined {
   return crypto.createHmac('sha256', secret).update(value).digest('base64url');
 }
 
+function jobAccessCookieName(jobId: string): string {
+  return `${JOB_ACCESS_COOKIE_PREFIX}${jobId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+}
+
+export function jobAccessCookieHeader(jobId: string): string | undefined {
+  const signature = sign(`job:${jobId}`);
+  if (!signature) return undefined;
+  const secure = config.secureCookies ? '; Secure' : '';
+  return `${jobAccessCookieName(jobId)}=${encodeURIComponent(signature)}; Path=/jobs/${encodeURIComponent(jobId)}; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(config.sessionTtlMs / 1000)}${secure}`;
+}
+
+function hasValidJobAccess(request: FastifyRequest, jobId: string): boolean {
+  const cookie = parseCookies(request.headers.cookie)[jobAccessCookieName(jobId)];
+  return Boolean(cookie && secureCompare(cookie, sign(`job:${jobId}`)));
+}
+
+function jobIdFromInternalRoute(method: string, url: string): string | undefined {
+  if (method !== 'GET') return undefined;
+  const match = routePath(url).match(/^\/jobs\/([^/]+)(?:\/|$)/);
+  return match ? decodeURIComponent(match[1]) : undefined;
+}
+
 function createSession(username: string): string | undefined {
   const payload = Buffer.from(JSON.stringify({ username, expiresAt: Date.now() + config.sessionTtlMs })).toString('base64url');
   const signature = sign(payload);
@@ -89,6 +114,14 @@ function hasValidSession(request: FastifyRequest): boolean {
   } catch {
     return false;
   }
+}
+
+function hasConfiguredAuth(): boolean {
+  return Boolean(config.authToken) || Boolean(config.basicAuthUser && config.basicAuthPassword);
+}
+
+export function hasAuthenticatedAccess(request: FastifyRequest): boolean {
+  return !hasConfiguredAuth() || hasValidBearerAuth(request) || hasValidBasicAuth(request) || hasValidSession(request);
 }
 
 function firstHeader(value: string | string[] | undefined): string | undefined {
@@ -163,10 +196,9 @@ function sessionCookie(value: string, maxAge: number): string {
 }
 
 export async function registerAuth(app: FastifyInstance): Promise<void> {
-  const hasConfiguredAuth =
-    Boolean(config.authToken) || Boolean(config.basicAuthUser && config.basicAuthPassword);
+  const authConfigured = hasConfiguredAuth();
 
-  if (config.requireAuth && !hasConfiguredAuth) {
+  if (config.requireAuth && !authConfigured) {
     throw new Error('Authentication is required in production. Set PREPRESS_AUTH_TOKEN or PREPRESS_BASIC_USER/PREPRESS_BASIC_PASSWORD.');
   }
 
@@ -200,13 +232,16 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
     reply.header('referrer-policy', 'no-referrer');
     reply.header('x-frame-options', 'DENY');
 
-    if (isPublicRoute(request.method, request.url) || !hasConfiguredAuth) return;
+    if (isPublicRoute(request.method, request.url) || !authConfigured) return;
+
+    const internalJobId = jobIdFromInternalRoute(request.method, request.url);
+    if (internalJobId && hasValidJobAccess(request, internalJobId)) return;
 
     if (UNSAFE_METHODS.has(request.method) && !hasSameOrigin(request)) {
       throw app.httpErrors.forbidden('Cross-origin state-changing requests are not allowed');
     }
 
-    if (hasValidBearerAuth(request) || hasValidBasicAuth(request) || hasValidSession(request)) return;
+    if (hasAuthenticatedAccess(request)) return;
 
     if (request.headers.accept?.includes('text/html')) return reply.redirect('/login');
     reply.header('www-authenticate', 'Basic realm="Prepress Checker"');

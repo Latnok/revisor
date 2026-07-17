@@ -16,7 +16,9 @@
     "prisma:migrate": "prisma migrate deploy",
     "prisma:push": "prisma db push",
     "seed": "tsx src/profiles/seedProfiles.ts",
+    "samples:regression": "node scripts/generate-regression-samples.mjs",
     "smoke:e2e": "node scripts/e2e-smoke.mjs",
+    "smoke:production": "node scripts/production-smoke.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

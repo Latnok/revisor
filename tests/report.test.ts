@@ -67,6 +67,22 @@ describe('reports', () => {
     expect(html).toContain('Errors');
   });
 
+  it('adds confidence levels to report issues', () => {
+    const report = buildReport(
+      baseAnalysis(),
+      { id: 'p', name: 'Profile' },
+      [
+        { code: 'LOW_IMAGE_DPI', severity: 'warning', title: 'Low DPI', message: 'Low DPI.' },
+        { code: 'SAFE_MARGIN_TEXT_TOO_CLOSE', severity: 'warning', title: 'Safe margin', message: 'Too close.' },
+        { code: 'RGB_OBJECTS_FOUND', severity: 'error', title: 'RGB', message: 'RGB.' }
+      ],
+      'file.pdf'
+    );
+
+    expect(report.issues.map((issue) => issue.confidence)).toEqual(['high', 'low', 'medium']);
+    expect(renderHtmlReport(report, { locale: 'en' })).toContain('confidence: heuristic');
+  });
+
   it('renders known issue messages in English', () => {
     const report = buildReport(
       baseAnalysis(),
@@ -156,5 +172,27 @@ describe('reports', () => {
     expect(html).toContain('Technical details');
     expect(html).not.toContain('Недостаточный вылет');
     expect(html).not.toContain('Превышена сумма красок');
+  });
+
+  it('keeps public shared reports read-only unless an edit endpoint is provided', () => {
+    const report = buildReport(
+      baseAnalysis(),
+      { id: 'p', name: 'Profile' },
+      [{ code: 'RGB_OBJECTS_FOUND', severity: 'error', title: 'RGB found', message: 'RGB found.' }],
+      'file.pdf'
+    );
+
+    const publicHtml = renderHtmlReport(report, { locale: 'en', shareUrl: 'https://pre-press.pro/r/token' });
+    const editableHtml = renderHtmlReport(report, {
+      locale: 'en',
+      shareUrl: 'https://pre-press.pro/r/token',
+      issueStatusEndpoint: '/r/token/issues/status'
+    });
+
+    expect(publicHtml).not.toContain('data-issue-status-control data-issue-key');
+    expect(publicHtml).not.toContain('/r/token/issues/status');
+    expect(editableHtml).toContain('data-issue-status-control data-issue-key');
+    expect(editableHtml).toContain('data-issue-status-button');
+    expect(editableHtml).toContain('/r/token/issues/status');
   });
 });

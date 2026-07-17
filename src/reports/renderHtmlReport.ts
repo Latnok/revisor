@@ -94,6 +94,15 @@ function issueClass(severity: string): string {
   return severity === 'error' ? 'error' : severity === 'warning' ? 'warning' : 'info';
 }
 
+function confidenceText(issue: Issue, locale: Locale): string {
+  const confidence = issue.confidence ?? 'medium';
+  const labels: Record<Locale, Record<string, string>> = {
+    ru: { high: 'уверенность: высокая', medium: 'уверенность: средняя', low: 'уверенность: эвристика' },
+    en: { high: 'confidence: high', medium: 'confidence: medium', low: 'confidence: heuristic' }
+  };
+  return labels[locale][confidence] ?? labels[locale].medium;
+}
+
 function objectValue(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
@@ -655,40 +664,28 @@ export function renderHtmlReport(report: PreflightReport, optionsOrPreviewUrl?: 
   const locale = options.locale ?? 'ru';
   const previewUrl = options.previewUrl;
   const displayIssues = buildDisplayIssues(report, previewUrl, locale);
-  const imageIssueRows = displayIssues
-    .filter((displayIssue) => displayIssue.issue.code === 'LOW_IMAGE_DPI')
-    .map(
-      (displayIssue) => `
-        <article id="issue-${displayIssue.number}" class="issue warning ${issueWorkflowClass(displayIssue, options)}" data-report-issue data-severity="warning" data-workflow-status="${escapeHtml(options.issueStatuses?.[displayIssue.issueKey] ?? 'todo')}">
-          <div class="issue-head">
-            <strong class="issue-title"><span class="issue-number">${displayIssue.number}</span>${escapeHtml(displayIssue.title)}</strong>
-            <span>изображение</span>
-          </div>
-          ${renderIssueStatusControl(displayIssue, options)}
-          <p>${escapeHtml(displayIssue.message)}</p>
-          ${displayIssue.fixHint ? `<p class="hint">${escapeHtml(displayIssue.fixHint)}</p>` : ''}
-          ${renderTechnicalDetails(displayIssue.issue, locale)}
-        </article>`
-    )
-    .join('');
-
-  const issueRows = displayIssues
-    .filter((displayIssue) => displayIssue.issue.code !== 'LOW_IMAGE_DPI')
-    .map(
-      (displayIssue) => `
+  const renderDisplayIssue = (displayIssue: DisplayIssue) => {
+    const issueKind =
+      displayIssue.issue.code === 'LOW_IMAGE_DPI'
+        ? locale === 'en'
+          ? 'image'
+          : 'изображение'
+        : displayIssue.issue.severity;
+    return `
         <article id="issue-${displayIssue.number}" class="issue ${issueClass(displayIssue.issue.severity)} ${issueWorkflowClass(displayIssue, options)}" data-report-issue data-severity="${escapeHtml(displayIssue.issue.severity)}" data-workflow-status="${escapeHtml(options.issueStatuses?.[displayIssue.issueKey] ?? 'todo')}">
           <div class="issue-head">
             <strong class="issue-title"><span class="issue-number">${displayIssue.number}</span>${escapeHtml(displayIssue.title)}</strong>
-            <span>${escapeHtml(displayIssue.issue.severity)}</span>
+            <span>${escapeHtml(issueKind)} · ${escapeHtml(confidenceText(displayIssue.issue, locale))}</span>
           </div>
           ${renderIssueStatusControl(displayIssue, options)}
           <p>${escapeHtml(displayIssue.message)}</p>
           ${renderRgbVisuals(displayIssue.issue, previewUrl, locale)}
           ${displayIssue.fixHint ? `<p class="hint">${escapeHtml(displayIssue.fixHint)}</p>` : ''}
           ${renderTechnicalDetails(displayIssue.issue, locale)}
-        </article>`
-    )
-    .join('');
+        </article>`;
+  };
+  const criticalIssueRows = displayIssues.filter((displayIssue) => displayIssue.issue.severity === 'error').map(renderDisplayIssue).join('');
+  const recommendedIssueRows = displayIssues.filter((displayIssue) => displayIssue.issue.severity !== 'error').map(renderDisplayIssue).join('');
 
   return `<!doctype html>
 <html lang="${locale}">
@@ -800,8 +797,8 @@ export function renderHtmlReport(report: PreflightReport, optionsOrPreviewUrl?: 
     ${renderImageCards(displayIssues, locale)}
     ${renderSpotHelp(report, locale)}
 
-    ${imageIssueRows ? `<h2>${locale === 'en' ? 'What to fix on pages' : 'Что исправить на страницах'}</h2>${imageIssueRows}` : ''}
-    ${issueRows ? `<h2>${locale === 'en' ? 'Document-wide issues' : 'Замечания ко всему документу'}</h2>${issueRows}` : ''}
+    ${criticalIssueRows ? `<h2>${locale === 'en' ? 'Critical fixes before print' : 'Критично перед печатью'}</h2>${criticalIssueRows}` : ''}
+    ${recommendedIssueRows ? `<h2>${locale === 'en' ? 'Recommended fixes and checks' : 'Желательно исправить и проверить'}</h2>${recommendedIssueRows}` : ''}
     ${displayIssues.length === 0 ? `<p class="muted">${locale === 'en' ? 'No issues found.' : 'Замечаний нет.'}</p>` : ''}
   </main>
   <script>

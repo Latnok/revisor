@@ -1,8 +1,10 @@
 export type Severity = 'error' | 'warning' | 'info' | 'ok';
+export type Confidence = 'high' | 'medium' | 'low';
 
 export type Issue = {
   code: string;
   severity: Severity;
+  confidence?: Confidence;
   title: string;
   message: string;
   page?: number;

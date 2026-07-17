@@ -8,7 +8,10 @@ import { enqueuePreflight } from '../queue/preflightQueue.js';
 import { renderHtmlReport } from '../reports/renderHtmlReport.js';
 import { buildProfileFromForm } from '../profiles/profileForm.js';
 import { createPrintProfile, listProfiles } from '../profiles/loadProfile.js';
-import { jobCreatedPage, jobStatusPage, newProfilePage, processingLogsPage, profilePage, profilesPage, uploadPage } from './html.js';
+import { jobCreatedPage, jobStatusPage } from './pages/jobs.js';
+import { processingLogsPage } from './pages/logs.js';
+import { newProfilePage, profilePage, profilesPage } from './pages/profiles.js';
+import { uploadPage } from './pages/upload.js';
 import { config } from '../config.js';
 import { clampReportRetentionDays, createShareToken, reportExpiresAt } from '../reports/shareLinks.js';
 import { extractPdfImages } from '../preflight/tools/extractImages.js';
@@ -18,6 +21,7 @@ import { readQdfSignals } from '../preflight/tools/qpdf.js';
 import { InvalidPdfError, imageExtractDir, imagePathCandidates, jobDir, pagePreviewPath, saveUploadedPdf } from '../storage/localStorage.js';
 import { admitUpload } from './uploadAdmission.js';
 import { localeCookieHeader, normalizeLocale, resolveLocale, shouldPersistLocale, type Locale } from '../i18n.js';
+import { hasAuthenticatedAccess, jobAccessCookieHeader } from './auth.js';
 
 const ISSUE_STATUSES = new Set(['todo', 'in_progress', 'done', 'needs_help']);
 const MAX_PROFILE_IMPORT_BYTES = 1024 * 1024;
@@ -173,10 +177,11 @@ function requestUserAgent(request: FastifyRequest): string | undefined {
 }
 
 function isPublicAsset(filename: string): boolean {
-  return /^(?:favicon(?:-\d+x\d+)?\.(?:ico|svg|png)|apple-touch-icon(?:-\d+x\d+)?\.png|android-chrome-\d+x\d+\.png|mstile-\d+x\d+\.png|logo-symbol\.svg|safari-pinned-tab\.svg|browserconfig\.xml|og-image\.png|site\.webmanifest|robots\.txt|sitemap\.xml)$/.test(filename);
+  return /^(?:app\.css|favicon(?:-\d+x\d+)?\.(?:ico|svg|png)|apple-touch-icon(?:-\d+x\d+)?\.png|android-chrome-\d+x\d+\.png|mstile-\d+x\d+\.png|logo-symbol\.svg|safari-pinned-tab\.svg|browserconfig\.xml|og-image\.png|site\.webmanifest|robots\.txt|sitemap\.xml)$/.test(filename);
 }
 
 function contentTypeForAsset(filename: string): string {
+  if (filename.endsWith('.css')) return 'text/css; charset=utf-8';
   if (filename.endsWith('.ico')) return 'image/x-icon';
   if (filename.endsWith('.svg')) return 'image/svg+xml';
   if (filename.endsWith('.png')) return 'image/png';
@@ -203,6 +208,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     app.get(url, async (_request, reply) => {
       const assetPath = path.resolve(process.cwd(), 'public', url.slice(1));
       if (!fs.existsSync(assetPath)) throw app.httpErrors.notFound('Asset not found');
+      reply.header('cache-control', url === '/app.css' ? 'public, max-age=300' : 'public, max-age=86400');
       return reply.type(contentType).send(fs.createReadStream(assetPath));
     });
   }
@@ -279,6 +285,8 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       });
       jobCreated = true;
       await enqueuePreflight(job.id);
+      const jobAccessCookie = jobAccessCookieHeader(job.id);
+      if (jobAccessCookie) reply.header('set-cookie', jobAccessCookie);
 
       if (request.headers.accept?.includes('text/html')) {
         reply.type('text/html; charset=utf-8');
@@ -346,7 +354,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       expiresAt: job.reportExpiresAt,
       retentionDays: job.reportRetentionDays,
       issueStatuses: await issueStatusMap(job.id),
-      issueStatusEndpoint: `/r/${token}/issues/status`
+      issueStatusEndpoint: hasAuthenticatedAccess(request) ? `/r/${token}/issues/status` : undefined
     });
   });
 
@@ -359,6 +367,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.post('/r/:token/issues/status', async (request) => {
+    if (!hasAuthenticatedAccess(request)) throw app.httpErrors.unauthorized('Edit access is required');
     const { token } = request.params as { token: string };
     const body = request.body as { issueKey?: unknown; status?: unknown };
     const issueKey = typeof body.issueKey === 'string' ? body.issueKey : '';

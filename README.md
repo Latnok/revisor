@@ -18,6 +18,21 @@ http://localhost:3000
 
 The compose setup starts PostgreSQL, Redis, a one-shot Prisma migration service, the Fastify API, the BullMQ worker, and an uploads cleanup service. The production compose file requires basic auth, keeps PostgreSQL and Redis off the host network, seeds builtin profiles on startup, stores uploads in a named volume, and applies CPU/RAM/pid/tmpfs limits to the app, worker, migration, and cleanup containers.
 
+For production behind an HTTPS reverse proxy, keep the app bound to loopback and enable proxy-aware secure sessions:
+
+```text
+APP_BIND=127.0.0.1
+TRUST_PROXY=true
+SECURE_COOKIES=true
+```
+
+External smoke checks can verify the public deployment without touching local state:
+
+```bash
+npm run smoke:production
+PRODUCTION_SMOKE_UPLOAD=true npm run smoke:production
+```
+
 Upload abuse protection is configured with:
 
 ```text

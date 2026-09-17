@@ -1,6 +1,7 @@
 services:
   postgres:
     image: postgres:16
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-prepress}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
@@ -15,6 +16,7 @@ services:
 
   redis:
     image: redis:7
+    restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD}"]
     volumes:
       - redis-data:/data
@@ -26,6 +28,7 @@ services:
 
   app:
     build: .
+    restart: unless-stopped
     command: npm run start:api
     init: true
     read_only: true
@@ -76,6 +79,7 @@ services:
 
   worker:
     build: .
+    restart: unless-stopped
     command: npm run start:worker
     init: true
     read_only: true
@@ -136,6 +140,7 @@ services:
 
   cleanup:
     build: .
+    restart: unless-stopped
     command: npm run start:cleanup
     init: true
     read_only: true

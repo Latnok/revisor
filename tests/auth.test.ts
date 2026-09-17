@@ -166,4 +166,39 @@ describe('auth origin checks', () => {
       config.requireAuth = previous.requireAuth;
     }
   });
+
+  it('keeps demo report assets public without triggering browser basic auth', async () => {
+    const previous = {
+      authToken: config.authToken,
+      basicAuthUser: config.basicAuthUser,
+      basicAuthPassword: config.basicAuthPassword,
+      requireAuth: config.requireAuth
+    };
+    config.authToken = undefined;
+    config.basicAuthUser = 'operator';
+    config.basicAuthPassword = 'secret';
+    config.requireAuth = true;
+
+    const app = Fastify();
+    await app.register(sensible);
+    await registerAuth(app);
+    app.get('/demo-error-report.png', async (_request, reply) => reply.type('image/png').send('image'));
+    app.get('/demo-error-report.html', async (_request, reply) => reply.type('text/html').send('report'));
+
+    try {
+      const image = await app.inject({ method: 'GET', url: '/demo-error-report.png', headers: { accept: 'image/png' } });
+      const report = await app.inject({ method: 'GET', url: '/demo-error-report.html', headers: { accept: 'text/html' } });
+
+      expect(image.statusCode).toBe(200);
+      expect(image.headers['www-authenticate']).toBeUndefined();
+      expect(report.statusCode).toBe(200);
+      expect(report.headers.location).toBeUndefined();
+    } finally {
+      await app.close();
+      config.authToken = previous.authToken;
+      config.basicAuthUser = previous.basicAuthUser;
+      config.basicAuthPassword = previous.basicAuthPassword;
+      config.requireAuth = previous.requireAuth;
+    }
+  });
 });

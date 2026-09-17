@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Демо отчет — pre-press.pro</title>
+  <style>
+    :root { --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --soft:#f8fafc; --accent:#4f46e5; --error:#dc2626; --warning:#d97706; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:#eef2f7; color:var(--ink); font:15px/1.45 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    main { width:min(1540px, calc(100% - 40px)); margin:24px auto; padding:30px; border:1px solid rgba(148,163,184,.35); border-radius:14px; background:#fff; box-shadow:0 24px 70px rgba(15,23,42,.12); }
+    header { display:flex; align-items:flex-start; justify-content:space-between; gap:28px; padding-bottom:22px; border-bottom:1px solid var(--line); }
+    .brand { display:flex; align-items:center; gap:10px; margin-bottom:18px; font-weight:850; font-size:17px; }
+    .brand-mark { display:grid; place-items:center; width:34px; height:34px; border-radius:10px; background:linear-gradient(135deg, #4f46e5, #06b6d4); color:#fff; }
+    h1 { margin:0 0 8px; font-size:34px; line-height:1.1; }
+    h2 { margin:24px 0 12px; font-size:19px; }
+    p { margin:6px 0; }
+    .muted { color:var(--muted); }
+    .status { min-width:218px; padding:15px 17px; border:1px solid #fecaca; border-radius:12px; background:#fff1f2; color:var(--error); text-align:right; }
+    .status strong { display:block; font-size:22px; }
+    .metrics { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:20px 0; }
+    .metric { padding:14px 16px; border:1px solid var(--line); border-radius:11px; background:var(--soft); }
+    .metric strong { display:block; font-size:27px; line-height:1.05; }
+    .metric.error strong { color:var(--error); }
+    .metric.warning strong { color:var(--warning); }
+    .toolbar { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:13px 15px; border:1px solid #c7d2fe; border-radius:11px; background:#eef2ff; }
+    .filters { display:flex; gap:7px; }
+    .filter { padding:6px 10px; border:1px solid #c7d2fe; border-radius:999px; background:#fff; color:#4338ca; font-size:13px; font-weight:750; }
+    .filter.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+    .issues { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .issue { min-height:152px; padding:15px 16px; border:1px solid var(--line); border-left:5px solid var(--line); border-radius:11px; background:#fff; }
+    .issue.error { border-color:#fca5a5; border-left-color:var(--error); background:#fffafa; }
+    .issue.warning { border-color:#fcd34d; border-left-color:var(--warning); background:#fffbeb; }
+    .issue-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+    .issue-title { display:flex; align-items:center; gap:9px; font-weight:800; }
+    .number { display:grid; place-items:center; flex:0 0 27px; width:27px; height:27px; border-radius:50%; background:var(--accent); color:#fff; font-size:13px; }
+    .badge { white-space:nowrap; color:var(--muted); font-size:12px; }
+    .issue p { margin:10px 0 0; color:#334155; }
+    .hint { padding-top:9px; border-top:1px dashed #cbd5e1; font-size:13px; color:var(--muted) !important; }
+    @media (max-width:760px) { main { width:auto; margin:0; padding:18px; border:0; border-radius:0; } header { display:block; } .status { margin-top:16px; text-align:left; } .metrics, .issues { grid-template-columns:1fr; } .toolbar { align-items:flex-start; flex-direction:column; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <div class="brand"><span class="brand-mark">✓</span>pre-press.pro</div>
+        <h1>Preflight отчет</h1>
+        <p class="muted">Файл: <strong>catalog-cover-final.pdf</strong></p>
+        <p class="muted">Профиль: Офсетная печать · FOGRA39 · 300 dpi</p>
+      </div>
+      <div class="status"><strong>Critical</strong>Файл требует исправлений</div>
+    </header>
+
+    <section class="metrics" aria-label="Сводка">
+      <div class="metric error"><strong>3</strong>Ошибки</div>
+      <div class="metric warning"><strong>2</strong>Предупреждения</div>
+      <div class="metric"><strong>1</strong>Информация</div>
+    </section>
+
+    <section class="toolbar">
+      <div><strong>Найдено 6 замечаний</strong><div class="muted">Сначала исправьте критические ошибки</div></div>
+      <div class="filters"><span class="filter active">Все 6</span><span class="filter">Ошибки 3</span><span class="filter">Предупреждения 2</span></div>
+    </section>
+
+    <h2>Критично перед печатью</h2>
+    <section class="issues">
+      <article class="issue error">
+        <div class="issue-head"><div class="issue-title"><span class="number">1</span>В макете есть RGB-объекты</div><span class="badge">ошибка · точно</span></div>
+        <p>На странице 1 найдено изображение в RGB. Цвет в печати может заметно отличаться.</p>
+        <p class="hint">Преобразуйте объект в CMYK с профилем FOGRA39.</p>
+      </article>
+      <article class="issue error">
+        <div class="issue-head"><div class="issue-title"><span class="number">2</span>Недостаточный вылет</div><span class="badge">ошибка · проверка</span></div>
+        <p>Слева и сверху вылет составляет 1 мм при требуемых 3 мм.</p>
+        <p class="hint">Продлите фон и изображения на 3 мм за линию реза.</p>
+      </article>
+      <article class="issue error">
+        <div class="issue-head"><div class="issue-title"><span class="number">3</span>Шрифт не встроен</div><span class="badge">ошибка · точно</span></div>
+        <p>Шрифт Montserrat SemiBold отсутствует в PDF и может быть заменен.</p>
+        <p class="hint">Встройте шрифт или переведите текст в кривые.</p>
+      </article>
+      <article class="issue warning">
+        <div class="issue-head"><div class="issue-title"><span class="number">4</span>Низкое разрешение</div><span class="badge">предупреждение</span></div>
+        <p>Изображение на странице 2 имеет разрешение 146 dpi вместо 300 dpi.</p>
+        <p class="hint">Замените изображение исходником большего размера.</p>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

@@ -133,6 +133,22 @@ describe('localized routes', () => {
     expect(response.body).toContain('Print profiles');
   });
 
+  it('serves the demo report page and screenshot', async () => {
+    const app = await buildApp();
+    const [page, screenshot] = await Promise.all([
+      app.inject({ method: 'GET', url: '/demo-error-report.html' }),
+      app.inject({ method: 'GET', url: '/demo-error-report.png' })
+    ]);
+    await app.close();
+
+    expect(page.statusCode).toBe(200);
+    expect(page.headers['content-type']).toContain('text/html');
+    expect(page.body).toContain('Критично перед печатью');
+    expect(screenshot.statusCode).toBe(200);
+    expect(screenshot.headers['content-type']).toContain('image/png');
+    expect(screenshot.rawPayload.byteLength).toBeGreaterThan(10_000);
+  });
+
   it('stores selected language on uploaded jobs', async () => {
     state.profileFindUnique.mockResolvedValue({ id: 'profile-1', config: {}, name: 'Profile' });
     const app = await buildApp();

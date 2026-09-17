@@ -90,6 +90,11 @@ pre { overflow:auto; background:#f5f5f7; border:1px solid var(--line); border-ra
 .button.secondary { background:#fff; color:var(--ink); border:1px solid #cbd5e1; box-shadow:none; }
 .trust-row { display:flex; flex-wrap:wrap; gap:18px; color:#64748b; font-size:13px; font-weight:650; }
 .trust-row span { display:inline-flex; align-items:center; gap:7px; }
+.demo-report-preview { margin-top:24px; }
+.demo-report-preview h2 { margin-bottom:10px; font-size:17px; }
+.demo-report-preview a { display:block; overflow:hidden; border:1px solid #cbd5e1; border-radius:8px; background:#fff; box-shadow:0 18px 44px rgba(15,23,42,.16); transition:transform .18s ease, box-shadow .18s ease; }
+.demo-report-preview a:hover { transform:translateY(-2px); box-shadow:0 22px 52px rgba(15,23,42,.2); }
+.demo-report-preview img { display:block; width:100%; height:auto; aspect-ratio:8 / 5; object-fit:cover; object-position:top; }
 .hero-stack { position:relative; display:grid; gap:14px; }
 .upload-card { background:#fff; border:1px solid rgba(226,232,240,.92); border-radius:8px; padding:22px; box-shadow:0 22px 60px rgba(15,23,42,.14); }
 .upload-card h2 { font-size:22px; margin-bottom:8px; }
@@ -171,4 +176,4 @@ pre { overflow:auto; background:#f5f5f7; border:1px solid var(--line); border-ra
 .upload-panel { border-color:rgba(79,70,229,.22); }
 @media (max-width:1100px) { .intro { grid-template-columns:1fr; min-height:auto; padding:32px 24px 26px; } .feature-grid { grid-template-columns:repeat(3,1fr); } .intro h1 { font-size:44px; } .brand-preview img { height:220px; } .profile-guide-grid { grid-template-columns:1fr 1fr; } .profile-presets { grid-template-columns:1fr 1fr; } }
 @media (max-width:900px) { .workflow { grid-template-columns:1fr 1fr; } }
-@media (max-width:720px) { main { padding:12px; } .row, .steps, .workflow, .feature-grid, .profile-summary-grid, .profile-guide-grid, .profile-list-toolbar, .profile-presets, .profile-detail-grid, .profile-detail-values { grid-template-columns:1fr; } .profile-detail-head { display:block; } nav { align-items:flex-start; flex-direction:column; padding:14px 16px; } nav a { margin-left:0; margin-right:6px; } .intro { padding:22px 16px; gap:20px; } .intro h1 { font-size:32px; } .lead { font-size:16px; } .hero-actions .button { width:100%; } .brand-preview, .checks-title, .band, .workflow-band { display:none; } .upload-card { padding:18px; } }
+@media (max-width:720px) { main { padding:12px; } .row, .steps, .workflow, .feature-grid, .profile-summary-grid, .profile-guide-grid, .profile-list-toolbar, .profile-presets, .profile-detail-grid, .profile-detail-values { grid-template-columns:1fr; } .profile-detail-head { display:block; } nav { align-items:flex-start; flex-direction:column; padding:14px 16px; } nav a { margin-left:0; margin-right:6px; } .intro { padding:22px 16px; gap:20px; } .intro h1 { font-size:32px; } .lead { font-size:16px; } .hero-actions .button { width:100%; } .brand-preview, .checks-title, .band, .workflow-band { display:none; } .demo-report-preview { margin-top:20px; } .upload-card { padding:18px; } }

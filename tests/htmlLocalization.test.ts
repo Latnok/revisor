@@ -26,6 +26,15 @@ describe('localized html pages', () => {
     expect(html).toContain('Upload artwork');
     expect(html).toContain('Digital print');
     expect(html).toContain('Start check');
+    expect(html).toContain('Demo report');
+    expect(html).toContain('src="/demo-error-report.png"');
+  });
+
+  it('renders the demo report preview in Russian', () => {
+    const html = uploadPage([profile], 'ru', '/?lang=ru');
+
+    expect(html).toContain('Демо отчет');
+    expect(html).toContain('href="/demo-error-report.html"');
   });
 
   it('renders localized SEO links and social URLs', () => {

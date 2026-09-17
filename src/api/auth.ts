@@ -14,7 +14,7 @@ function routePath(url: string): string {
 function isPublicRoute(method: string, url: string): boolean {
   const pathname = routePath(url);
   if (pathname === '/healthz' || pathname === '/login') return true;
-  if (method === 'GET' && /^\/(?:app\.css|favicon(?:-\d+x\d+)?\.(?:ico|svg|png)|apple-touch-icon(?:-\d+x\d+)?\.png|android-chrome-\d+x\d+\.png|mstile-\d+x\d+\.png|logo-symbol\.svg|safari-pinned-tab\.svg|browserconfig\.xml|og-image\.png|site\.webmanifest|robots\.txt|sitemap\.xml)$/.test(pathname)) return true;
+  if (method === 'GET' && /^\/(?:app\.css|demo-error-report\.(?:html|png)|favicon(?:-\d+x\d+)?\.(?:ico|svg|png)|apple-touch-icon(?:-\d+x\d+)?\.png|android-chrome-\d+x\d+\.png|mstile-\d+x\d+\.png|logo-symbol\.svg|safari-pinned-tab\.svg|browserconfig\.xml|og-image\.png|site\.webmanifest|robots\.txt|sitemap\.xml)$/.test(pathname)) return true;
   if (method === 'GET' && /^\/assets\/brand-logo\.png$/.test(pathname)) return true;
   if (method === 'GET' && pathname === '/') return true;
   if (method === 'POST' && pathname === '/jobs') return true;

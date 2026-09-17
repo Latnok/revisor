@@ -177,11 +177,12 @@ function requestUserAgent(request: FastifyRequest): string | undefined {
 }
 
 function isPublicAsset(filename: string): boolean {
-  return /^(?:app\.css|favicon(?:-\d+x\d+)?\.(?:ico|svg|png)|apple-touch-icon(?:-\d+x\d+)?\.png|android-chrome-\d+x\d+\.png|mstile-\d+x\d+\.png|logo-symbol\.svg|safari-pinned-tab\.svg|browserconfig\.xml|og-image\.png|site\.webmanifest|robots\.txt|sitemap\.xml)$/.test(filename);
+  return /^(?:app\.css|demo-error-report\.(?:html|png)|favicon(?:-\d+x\d+)?\.(?:ico|svg|png)|apple-touch-icon(?:-\d+x\d+)?\.png|android-chrome-\d+x\d+\.png|mstile-\d+x\d+\.png|logo-symbol\.svg|safari-pinned-tab\.svg|browserconfig\.xml|og-image\.png|site\.webmanifest|robots\.txt|sitemap\.xml)$/.test(filename);
 }
 
 function contentTypeForAsset(filename: string): string {
   if (filename.endsWith('.css')) return 'text/css; charset=utf-8';
+  if (filename.endsWith('.html')) return 'text/html; charset=utf-8';
   if (filename.endsWith('.ico')) return 'image/x-icon';
   if (filename.endsWith('.svg')) return 'image/svg+xml';
   if (filename.endsWith('.png')) return 'image/png';
@@ -208,7 +209,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     app.get(url, async (_request, reply) => {
       const assetPath = path.resolve(process.cwd(), 'public', url.slice(1));
       if (!fs.existsSync(assetPath)) throw app.httpErrors.notFound('Asset not found');
-      reply.header('cache-control', url === '/app.css' ? 'public, max-age=300' : 'public, max-age=86400');
+      reply.header('cache-control', url.endsWith('.css') || url.endsWith('.html') ? 'public, max-age=300' : 'public, max-age=86400');
       return reply.type(contentType).send(fs.createReadStream(assetPath));
     });
   }

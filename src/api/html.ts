@@ -347,6 +347,8 @@ export function uploadPage(profiles: ProfileView[], locale: Locale = 'ru', curre
           configureProfiles: 'Configure profiles',
           noInstall: 'No installation',
           confidential: 'Confidential',
+          demoReport: 'Demo report',
+          demoReportAlt: 'Demo preflight report with errors and warnings',
           cardTitle: 'Upload artwork',
           cardHelp: 'Choose a PDF and a check profile. The result appears after the file is analyzed.',
           dropTitle: 'Drop PDF here',
@@ -391,6 +393,8 @@ export function uploadPage(profiles: ProfileView[], locale: Locale = 'ru', curre
           configureProfiles: 'Настроить профили',
           noInstall: 'Без установки',
           confidential: 'Конфиденциально',
+          demoReport: 'Демо отчет',
+          demoReportAlt: 'Демо отчет проверки макета с ошибками и предупреждениями',
           cardTitle: 'Загрузить макет',
           cardHelp: 'Выберите PDF и профиль проверки. Результат появится только после анализа файла.',
           dropTitle: 'Перетащите PDF сюда',
@@ -448,6 +452,12 @@ export function uploadPage(profiles: ProfileView[], locale: Locale = 'ru', curre
           <span>PDF, AI, PSD, INDD</span>
           <span>${escapeHtml(uploadText.noInstall)}</span>
           <span>${escapeHtml(uploadText.confidential)}</span>
+        </div>
+        <div class="demo-report-preview">
+          <h2>${escapeHtml(uploadText.demoReport)}</h2>
+          <a href="/demo-error-report.html" target="_blank" rel="noopener" aria-label="${escapeHtml(uploadText.demoReport)}">
+            <img src="/demo-error-report.png" alt="${escapeHtml(uploadText.demoReportAlt)}" width="1280" height="800">
+          </a>
         </div>
       </div>
       <div class="hero-stack">
